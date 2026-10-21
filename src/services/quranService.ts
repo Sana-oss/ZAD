@@ -273,7 +273,7 @@ export class QuranComProvider implements IQuranProvider {
       const data = await res.json();
       const audioUrl = data.audio_file?.audio_url || '';
 
-      QuranCache.set(cacheKey, audioUrl);
+      if (audioUrl) QuranCache.set(cacheKey, audioUrl);
       return audioUrl;
     } catch (err) {
       console.error(`Quran.com API Error fetching audio for chapter ${chapterId}, falling back:`, err);
@@ -371,7 +371,7 @@ export class QuranComProvider implements IQuranProvider {
           verseKey: v.verse_key,
           textUthmani: cleanText,
           translationText: v.translations?.[0]?.text || '',
-          audioUrl: '',
+          audioUrl: `https://everyayah.com/data/Alafasy_128kbps/${v.verse_key.split(':')[0].padStart(3, '0')}${v.verse_key.split(':')[1].padStart(3, '0')}.mp3`,
           pageNumber: v.page_number,
           juzNumber: v.juz_number,
         };
@@ -408,7 +408,7 @@ export class QuranComProvider implements IQuranProvider {
           verseKey: v.verse_key,
           textUthmani: cleanText,
           translationText: v.translations?.[0]?.text || '',
-          audioUrl: '',
+          audioUrl: `https://everyayah.com/data/Alafasy_128kbps/${v.verse_key.split(':')[0].padStart(3, '0')}${v.verse_key.split(':')[1].padStart(3, '0')}.mp3`,
           pageNumber: v.page_number,
           juzNumber: v.juz_number,
         };
@@ -476,8 +476,8 @@ export class LocalQuranProvider implements IQuranProvider {
     };
   }
 
-  async getChapterAudio(chapterId: number): Promise<string> {
-    return '';
+  async getChapterAudio(chapterId: number, reciterId?: number): Promise<string> {
+    return `https://everyayah.com/data/Alafasy_128kbps/${String(chapterId).padStart(3, '0')}001.mp3`;
   }
 
   async searchQuran(query: string): Promise<QuranSearchResult[]> {
@@ -617,7 +617,7 @@ export class QuranService {
     } catch (e) {
       console.warn(`Switching to LocalQuranProvider fallback for chapter audio ${chapterId}`);
       const fallback = new LocalQuranProvider();
-      return await fallback.getChapterAudio(chapterId);
+      return await fallback.getChapterAudio(chapterId, reciterId);
     }
   }
 

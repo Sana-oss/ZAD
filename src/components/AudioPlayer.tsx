@@ -150,7 +150,12 @@ export const AudioPlayer: React.FC = () => {
       if (!url) {
         url = getQuranUrl(audio.id, reciter);
       }
-      
+
+      if (!url) {
+        console.warn('No audio URL available for:', audio.id);
+        return;
+      }
+
       const audioObj = new Audio();
       audioObj.src = url;
       audioRef.current = audioObj;
