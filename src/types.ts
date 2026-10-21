@@ -44,6 +44,22 @@ export interface PrayerTime {
   time: string; // HH:MM
 }
 
+/**
+ * Stable key for a prayer-time calculation method.
+ *
+ * The key is what gets persisted in settings; the underlying Aladhan numeric
+ * method id is an implementation detail owned by prayerTimesService.
+ */
+export type PrayerMethodKey =
+  | 'libya'
+  | 'makkah'
+  | 'egypt'
+  | 'gulf'
+  | 'mwl'
+  | 'uoif'
+  | 'isna'
+  | 'karachi';
+
 export interface PrayerLocation {
   latitude: number;
   longitude: number;
@@ -108,7 +124,7 @@ export interface UserSettings {
   language: 'ar' | 'en';
   prayerNotifications: boolean;
   prayerLocation?: PrayerLocation;
-  prayerMethod?: number;
+  prayerMethod?: PrayerMethodKey;
   prayerNotificationPrefs?: Record<PrayerTime['id'], boolean>;
   adhkarNotifications: boolean;
   generalNotifications: boolean;

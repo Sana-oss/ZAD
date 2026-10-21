@@ -4,8 +4,8 @@ import {
   type LocalNotification,
   type PermissionStatus,
 } from '@capacitor/local-notifications';
-import { DEFAULT_NOTIF_PREFS } from './prayerTimesService';
-import type { PrayerTime, UserSettings } from '../types';
+import { DEFAULT_NOTIF_PREFS, zonedWallClockToDate, type PrayerTimesData } from './prayerTimesService';
+import type { UserSettings } from '../types';
 
 const ANDROID_CHANNEL_ID = 'prayer_times';
 const TITLE_PREFIX = 'حان الآن وقت صلاة ';
@@ -29,18 +29,8 @@ const prayerIndex = (id: string): number => {
   return i < 0 ? 0 : i;
 };
 
-const daysSinceEpoch = (d: Date): number => Math.floor(d.getTime() / 86400000);
-
 export const notificationId = (dayIndex: number, id: string): number =>
   dayIndex * 100 + prayerIndex(id);
-
-const prayerDateToday = (timeStr: string, dayOffset: number): Date => {
-  const [h, m] = timeStr.split(':').map(Number);
-  const d = new Date();
-  d.setDate(d.getDate() + dayOffset);
-  d.setHours(h, m, 0, 0);
-  return d;
-};
 
 const permissionGranted = (status: PermissionStatus): boolean =>
   status.display === 'granted';
@@ -69,7 +59,10 @@ export const cancelPrayerNotifications = async (): Promise<void> => {
 };
 
 export interface NativePrayerInput {
-  prayers: PrayerTime[];
+  /** Today's timetable, as fetched for the location's timezone. */
+  today: PrayerTimesData;
+  /** Tomorrow's timetable — fetched separately so it does not drift. */
+  tomorrow: PrayerTimesData;
   prefs?: UserSettings['prayerNotificationPrefs'];
 }
 
@@ -77,13 +70,18 @@ const buildNotifications = (input: NativePrayerInput): LocalNotification[] => {
   const prefs = input.prefs ?? DEFAULT_NOTIF_PREFS;
   const now = Date.now();
   const list: LocalNotification[] = [];
-  for (let dayOffset = 0; dayOffset <= 1; dayOffset++) {
-    const dayIndex = daysSinceEpoch(new Date(Date.now() + dayOffset * 86400000));
-    for (const p of input.prayers) {
+
+  const days: Array<{ data: PrayerTimesData }> = [{ data: input.today }, { data: input.tomorrow }];
+  for (const { data } of days) {
+    for (const p of data.prayers) {
       if (!p.time || !p.time.includes(':')) continue;
       if (prefs[p.id] === false) continue;
-      const at = prayerDateToday(p.time, dayOffset);
+      // The wall clock belongs to the prayer location, so convert it with the
+      // location's timezone rather than the device's.
+      const at = zonedWallClockToDate(data.dateKey, p.time, data.timezone);
+      if (Number.isNaN(at.getTime())) continue;
       if (at.getTime() <= now) continue;
+      const dayIndex = Math.floor(at.getTime() / 86400000);
       list.push({
         id: notificationId(dayIndex, p.id),
         title: `${TITLE_PREFIX}${p.nameAr}`,

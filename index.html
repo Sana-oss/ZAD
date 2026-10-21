@@ -23,9 +23,10 @@
     <meta property="twitter:title" content="زاد | الأذكار والقرآن ومواقيت الصلاة" />
     <meta property="twitter:description" content="تطبيقك الإسلامي الشامل للأذكار اليومية والقرآن الكريم والحديث الشريف ومواقيت الصلاة." />
 
-    <!-- PWA / Installability -->
-    <link rel="manifest" href="/ZAD/manifest.json" />
-    <link rel="apple-touch-icon" href="/ZAD/icons/apple-touch-icon.png" />
+    <!-- PWA / Installability. Relative paths so they resolve under the GitHub
+         Pages subpath (/ZAD/) and the native Capacitor build (./) alike. -->
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />

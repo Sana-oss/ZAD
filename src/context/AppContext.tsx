@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserSettings, Dhikr, DhikrCategory } from '../types';
+import { DEFAULT_METHOD, migrateStoredMethod } from '../services/prayerTimesService';
 
 interface AppContextType {
   activeTab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith';
@@ -37,13 +38,17 @@ interface AppContextType {
   setReciter: (reciter: 'alafasy' | 'abdulbasit' | 'husary') => void;
 }
 
+/**
+ * Defaults come from prayerTimesService so the calculation method lives in one
+ * place; `migrateStoredMethod` normalizes settings saved by older versions.
+ */
 const DEFAULT_SETTINGS: UserSettings = {
   theme: 'light',
   fontFamily: 'ibmPlexSans',
   fontSize: 'medium',
   language: 'ar',
   prayerNotifications: true,
-  prayerMethod: 2,
+  prayerMethod: DEFAULT_METHOD,
   prayerNotificationPrefs: {
     fajr: true,
     sunrise: false,
@@ -92,7 +97,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const stored = localStorage.getItem('zad_settings');
       if (stored) {
         const parsed = JSON.parse(stored);
-        return { ...DEFAULT_SETTINGS, ...parsed };
+        const migrated: Partial<UserSettings> = { ...parsed };
+        if (parsed.prayerMethod !== undefined) {
+          const method = migrateStoredMethod(parsed.prayerMethod);
+          if (method) migrated.prayerMethod = method;
+        }
+        return { ...DEFAULT_SETTINGS, ...migrated };
       }
     } catch (e) {
       console.error('Failed to parse settings', e);

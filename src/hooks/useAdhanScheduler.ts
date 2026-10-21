@@ -6,18 +6,15 @@ import {
   DEFAULT_METHOD,
   DEFAULT_LOCATION,
   DEFAULT_NOTIF_PREFS,
-  timeToMs,
+  prayerInstantMs,
+  type PrayerTimesData,
 } from '../services/prayerTimesService';
 import { adhanAudioService } from '../services/adhanAudioService';
 import { showAppNotification } from '../services/notify';
-import type { PrayerTime } from '../types';
 
 const service = new PrayerTimesService();
 
 const DEFAULT_ADHAN = { soundOption: 'makkah' };
-
-const nowMsOfDay = (d: Date): number =>
-  d.getHours() * 3600000 + d.getMinutes() * 60000 + d.getSeconds() * 1000;
 
 /**
  * Plays the user's selected adhan when a prayer time arrives while the app is open:
@@ -29,14 +26,14 @@ export const useAdhanScheduler = (): void => {
   const { settings } = useApp();
   const isNative = Capacitor.isNativePlatform();
 
-  const [prayers, setPrayers] = useState<PrayerTime[] | null>(null);
+  const [timetable, setTimetable] = useState<PrayerTimesData | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   // Latest values in refs so the 1s interval never runs on stale closures.
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const prayersRef = useRef(prayers);
-  prayersRef.current = prayers;
+  const timetableRef = useRef(timetable);
+  timetableRef.current = timetable;
 
   const lastTickRef = useRef<number | null>(null);
   const firedRef = useRef<Set<string>>(new Set());
@@ -54,7 +51,7 @@ export const useAdhanScheduler = (): void => {
       .then((data) => {
         if (cancelled) return;
         loadedDateRef.current = new Date().toDateString();
-        setPrayers(data.prayers);
+        setTimetable(data);
         // A new day means fresh firing slots.
         firedRef.current.clear();
       })
@@ -78,11 +75,12 @@ export const useAdhanScheduler = (): void => {
     if (isNative) return;
     const timer = window.setInterval(() => {
       const now = new Date();
-      const nowMs = nowMsOfDay(now);
+      const nowMs = now.getTime();
       const lastMs = lastTickRef.current;
       lastTickRef.current = nowMs;
 
-      if (!prayersRef.current) return;
+      const current = timetableRef.current;
+      if (!current) return;
 
       // Day rollover -> refetch tomorrow's times and reset firing slots.
       if (loadedDateRef.current && loadedDateRef.current !== now.toDateString()) {
@@ -94,15 +92,17 @@ export const useAdhanScheduler = (): void => {
       // so past prayers are not replayed.
       if (lastMs === null) return;
 
-      const current = settingsRef.current;
-      if (!current.prayerNotifications) return;
+      const settings = settingsRef.current;
+      if (!settings.prayerNotifications) return;
 
-      const prefs = current.prayerNotificationPrefs ?? DEFAULT_NOTIF_PREFS;
-      const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+      const prefs = settings.prayerNotificationPrefs ?? DEFAULT_NOTIF_PREFS;
+      const dayKey = current.dateKey;
 
-      for (const prayer of prayersRef.current) {
+      for (const prayer of current.prayers) {
         if (!prayer.time || !prayer.time.includes(':')) continue;
-        const t = timeToMs(prayer.time);
+        // The prayer time is a wall clock of the prayer location, so compare
+        // absolute instants rather than device-local times.
+        const t = prayerInstantMs(current.dateKey, prayer.time, current.timezone);
         if (!(t > lastMs && t <= nowMs)) continue;
 
         const key = `${dayKey}:${prayer.id}`;
@@ -111,7 +111,7 @@ export const useAdhanScheduler = (): void => {
 
         if (prefs[prayer.id] === false) continue;
 
-        const adhanSettings = current.adhanSettings ?? DEFAULT_ADHAN;
+        const adhanSettings = settings.adhanSettings ?? DEFAULT_ADHAN;
         void adhanAudioService.playSound(adhanSettings.soundOption);
 
         if ('Notification' in window && Notification.permission === 'granted') {

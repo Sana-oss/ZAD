@@ -10,13 +10,14 @@ import {
   convertTo12Hour,
   getNextPrayer,
   timeToMs,
+  prayerInstantMs,
   LocationCoords,
   LocationError,
   PrayerTimesData,
 } from '../services/prayerTimesService';
 import { QiblaCompass } from './QiblaCompass';
 import { AdhanSettingsCard } from './AdhanSettingsCard';
-import { PrayerTime } from '../types';
+import { PrayerMethodKey } from '../types';
 import { Capacitor } from '@capacitor/core';
 
 const service = new PrayerTimesService();
@@ -51,7 +52,6 @@ export const PrayerTimesCard: React.FC = () => {
   const { settings, updateSettings } = useApp();
 
   const [currentTime, setCurrentTime] = useState(() => new Date());
-  const [dst, setDst] = useState(false);
   const [state, setState] = useState<PrayerCardState>({
     coords: null,
     cityName: settings.prayerLocation?.cityName || '',
@@ -176,8 +176,8 @@ export const PrayerTimesCard: React.FC = () => {
     [settings.prayerNotificationPrefs, updateSettings],
   );
 
-  const changeMethod = useCallback((id: string) => {
-    updateSettings({ prayerMethod: Number(id) });
+  const changeMethod = useCallback((key: string) => {
+    updateSettings({ prayerMethod: key as PrayerMethodKey });
   }, [updateSettings]);
 
   const retry = useCallback(() => {
@@ -191,16 +191,30 @@ export const PrayerTimesCard: React.FC = () => {
   );
 
   const nextPrayer = useMemo(
-    () => (state.prayerTimes ? getNextPrayer(state.prayerTimes.prayers, currentTime) : null),
+    () =>
+      state.prayerTimes
+        ? getNextPrayer(
+            state.prayerTimes.prayers,
+            currentTime,
+            state.prayerTimes.timezone,
+            state.prayerTimes.dateKey,
+          )
+        : null,
     [state.prayerTimes, currentTime],
   );
 
   /** The most recent prayer that has already passed today — the "current" prayer. */
   const currentPrayer = useMemo(() => {
-    if (!state.prayerTimes?.prayers?.length) return null;
-    const passed = state.prayerTimes.prayers.filter((p) => p.time && timeToMs(p.time) <= nowMs);
+    const prayers = state.prayerTimes?.prayers;
+    if (!prayers?.length) return null;
+    const timezone = state.prayerTimes!.timezone;
+    const dateKey = state.prayerTimes!.dateKey;
+    const nowInstant = currentTime.getTime();
+    const passed = prayers.filter(
+      (p) => p.time && prayerInstantMs(dateKey, p.time, timezone) <= nowInstant,
+    );
     return passed.length > 0 ? passed[passed.length - 1] : null;
-  }, [state.prayerTimes, nowMs]);
+  }, [state.prayerTimes, currentTime]);
 
   const formattedIslamicDate = useMemo(() => {
     if (state.prayerTimes) return `بتاريخ ${state.prayerTimes.dateHijri} — ${state.prayerTimes.dateGregorian}`;
@@ -415,7 +429,7 @@ export const PrayerTimesCard: React.FC = () => {
           </div>
         )}
 
-        {/* Method + DST row */}
+        {/* Calculation method row */}
         <div className="flex flex-wrap items-center gap-4 px-4 py-4 border-t border-border-custom bg-surface-muted/40">
           <label className="flex items-center gap-2 text-sm text-text-secondary">
             طريقة الحساب
@@ -426,29 +440,12 @@ export const PrayerTimesCard: React.FC = () => {
               className="rounded-lg border border-border-custom bg-surface px-2 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               {PRAYER_METHODS.map((m) => (
-                <option key={m.id} value={m.id}>
+                <option key={m.key} value={m.key}>
                   {m.nameAr}
                 </option>
               ))}
             </select>
           </label>
-
-          <div id="dst-toggle-row" className="flex items-center gap-2">
-            <button
-              id="dst-toggle"
-              onClick={() => setDst((d) => !d)}
-              role="switch"
-              aria-checked={dst}
-              aria-label="التوقيت الصيفي"
-              className={`w-10 h-5 rounded-full p-0.5 transition-colors ${dst ? 'bg-primary' : 'bg-text-secondary/30'}`}
-            >
-              <span
-                className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${dst ? 'translate-x-4' : 'translate-x-0.5'}`}
-                dir="ltr"
-              />
-            </button>
-            <span className="text-sm text-text-secondary">التوقيت الصيفي</span>
-          </div>
         </div>
       </div>
 

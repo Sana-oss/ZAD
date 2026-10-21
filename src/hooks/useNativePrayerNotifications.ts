@@ -6,6 +6,7 @@ import {
   PrayerTimesService,
   DEFAULT_METHOD,
   DEFAULT_LOCATION,
+  dateKeyInTimeZone,
 } from '../services/prayerTimesService';
 import {
   cancelPrayerNotifications,
@@ -38,9 +39,18 @@ export const useNativePrayerNotifications = (): void => {
         return;
       }
       try {
-        const data = await service.getPrayerTimes(lat, lon, method);
+        const today = await service.getPrayerTimes(lat, lon, method);
         if (cancelled) return;
-        await reschedulePrayerNotifications({ prayers: data.prayers, prefs });
+        // Tomorrow's timetable is fetched separately: reusing today's times
+        // would drift by a minute or so every day.
+        const tomorrow = await service.getPrayerTimes(
+          lat,
+          lon,
+          method,
+          dateKeyInTimeZone(1, today.timezone),
+        );
+        if (cancelled) return;
+        await reschedulePrayerNotifications({ today, tomorrow, prefs });
       } catch {
         // Fetch failure: the PrayerTimesCard surfaces it; keep any prior
         // schedule intact rather than wiping pending notifications.
