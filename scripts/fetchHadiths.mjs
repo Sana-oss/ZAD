@@ -69,10 +69,17 @@ async function main() {
     // Build a quick lookup for Arabic text by hadith number
     const araMap = new Map(araData.hadiths.map(h => [h.hadithnumber, h.text]));
 
+    let added = 0;
     for (const h of engSlice) {
       const narrator = extractNarrator(h.text);
       const grade    = mapGrade(h.grades, book.defaultGrade);
-      const textAr   = araMap.get(h.hadithnumber) || '';
+      const textAr   = (araMap.get(h.hadithnumber) || '').trim();
+      const textEn   = (h.text || '').trim();
+
+      // Skip blank entries: some upstream editions ship hadiths with empty
+      // text (and no matching Arabic). Shipping them produces empty cards.
+      if (!textEn && !textAr) continue;
+
       const refBook  = h.reference?.book   ?? '';
       const refHadith = h.reference?.hadith ?? h.hadithnumber;
       const reference = refBook
@@ -82,16 +89,17 @@ async function main() {
       allHadiths.push({
         id:        `h-real-${counter++}`,
         textAr,
-        textEn:    h.text,
+        textEn,
         narrator,
         book:      book.name,
         grade,
         reference,
         tags:      [],          // tags can be enriched later
       });
+      added++;
     }
 
-    console.log(`  ✅ Added ${engSlice.length} hadiths`);
+    console.log(`  ✅ Added ${added} hadiths`);
   }
 
   console.log(`\n📊 Total: ${allHadiths.length} hadiths collected`);
