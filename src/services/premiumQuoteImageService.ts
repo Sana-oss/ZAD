@@ -657,7 +657,11 @@ export class PremiumQuoteImageService {
     const lines = this.wrapText(ctx, text, maxWidth);
     if (lines.length <= maxLines) return lines;
     const kept = lines.slice(0, maxLines);
-    kept[maxLines - 1] = kept[maxLines - 1].replace(/[^\u06FF]+$/, '') + '…';
+    // Trim a dangling separator before the ellipsis. The previous pattern
+    // ([^\u06FF]+$) matched a single code point, so it deleted the entire last
+    // line and left only the ellipsis.
+    kept[maxLines - 1] =
+      kept[maxLines - 1].replace(/[\s\u060C\u061B\u061F.,;:!?-]+$/, '') + '…';
     return kept;
   }
 

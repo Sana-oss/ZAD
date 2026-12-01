@@ -11,7 +11,13 @@ export const QuranProgressCard: React.FC = () => {
 
   const handleContinueReading = () => {
     setActiveTab('quran');
-    setQuranContinueTarget({ surahNumber: progress.surahNumber, verseNumber: progress.verseNumber });
+    // A fresh install has no saved progress, so the card still renders with a
+    // "Start Reading" button. Falling back to Al-Fatihah 1:1 opens the Quran
+    // instead of throwing on a null settings.quranProgress.
+    setQuranContinueTarget({
+      surahNumber: progress?.surahNumber ?? 1,
+      verseNumber: progress?.verseNumber ?? 1,
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
