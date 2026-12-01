@@ -1,6 +1,6 @@
 // Bump the version whenever static assets change: non-navigation requests are
 // cache-first, so a returning visitor would otherwise keep the old icons.
-const CACHE = 'zad-cache-v3';
+const CACHE = 'zad-cache-v4';
 
 // Derive paths from the registration scope so the worker keeps working when
 // the base path changes (e.g. '/ZAD/' on GitHub Pages vs './' in the native build).
