@@ -7,7 +7,13 @@ import {
 import { DEFAULT_NOTIF_PREFS, zonedWallClockToDate, type PrayerTimesData } from './prayerTimesService';
 import type { UserSettings } from '../types';
 
-const ANDROID_CHANNEL_ID = 'prayer_times';
+// A new channel id is used because Android 8+ locks a channel's sound once it
+// has been created; the previous `prayer_times` channel had no sound and could
+// not be updated in place.
+const ANDROID_CHANNEL_ID = 'prayer_times_adhan';
+// Adhan audio shipped in android/app/src/main/res/raw. Capacitor strips the
+// extension; missing files fall back to the system notification sound.
+const ANDROID_CHANNEL_SOUND = 'makkah';
 const TITLE_PREFIX = 'حان الآن وقت صلاة ';
 const BODY = 'حي على الصلاة';
 
@@ -50,6 +56,7 @@ const createPrayerChannel = async (): Promise<void> => {
     importance: 4,
     visibility: 1,
     vibration: true,
+    sound: ANDROID_CHANNEL_SOUND,
   });
 };
 
