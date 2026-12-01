@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { Play, Pause, Square, X, Volume2, ChevronUp, ChevronDown, Repeat, Sparkles, Activity } from 'lucide-react';
+import { everyAyahVerseUrl, type QuranReciter } from '../services/quranAudio';
 
 export const AudioPlayer: React.FC = () => {
   const {
@@ -31,6 +32,10 @@ export const AudioPlayer: React.FC = () => {
   const ttsUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const audioQueueRef = useRef(audioQueue);
   const audioQueueIndexRef = useRef(audioQueueIndex);
+  /** Position to restore after a reciter switch (seconds). */
+  const resumeAtRef = useRef(0);
+  /** Whether a reciter switch should keep playing the verse. */
+  const shouldPlayRef = useRef(true);
 
   useEffect(() => { audioQueueRef.current = audioQueue; }, [audioQueue]);
   useEffect(() => { audioQueueIndexRef.current = audioQueueIndex; }, [audioQueueIndex]);
@@ -81,33 +86,6 @@ export const AudioPlayer: React.FC = () => {
     }
   }, [playbackSpeed]);
 
-  // Handle Reciter change for Quran verses
-  useEffect(() => {
-    if (playingAudio && playingAudio.isQuran) {
-      const currentPos = audioRef.current ? audioRef.current.currentTime : 0;
-      const wasPlaying = audioPlaying;
-      
-      stopAll();
-      
-      // Re-construct Quran URL for the selected reciter
-      const url = getQuranUrl(playingAudio.id, reciter);
-      const updatedAudio = { ...playingAudio, audioUrl: url };
-      
-      setPlayingAudio(updatedAudio);
-      
-      // Wait for it to set, then play from current position if it was playing
-      setTimeout(() => {
-        if (audioRef.current) {
-          audioRef.current.currentTime = currentPos;
-          if (wasPlaying) {
-            audioRef.current.play().catch(console.error);
-            setAudioPlaying(true);
-          }
-        }
-      }, 100);
-    }
-  }, [reciter]);
-
   const getQuranUrl = (id: string, rec: string) => {
     // Determine surah & verse
     let surah = 1;
@@ -132,24 +110,31 @@ export const AudioPlayer: React.FC = () => {
       verse = parseInt(parts[3]) || 1;
     }
 
-    const pad3 = (num: number) => String(num).padStart(3, '0');
-    let recPath = 'Alafasy_128kbps';
-    if (rec === 'abdulbasit') recPath = 'Abdul_Basit_Murattal_192kbps';
-    if (rec === 'husary') recPath = 'Husary_128kbps';
-
-    const base = 'https://everyayah.com/data';
-    return `${base}/${recPath}/${pad3(surah)}${pad3(verse)}.mp3`;
+    return everyAyahVerseUrl(surah, verse, rec as QuranReciter);
   };
+
+  // Handle Reciter change for Quran verses. The verse object is rebuilt with
+  // the new URL; the playingAudio effect restarts playback and restores the
+  // captured position (previously a 100 ms setTimeout raced against it).
+  const lastReciterRef = useRef(reciter);
+  useEffect(() => {
+    if (lastReciterRef.current === reciter) return;
+    lastReciterRef.current = reciter;
+    if (!playingAudio?.isQuran) return;
+
+    resumeAtRef.current = audioRef.current?.currentTime ?? 0;
+    shouldPlayRef.current = audioPlaying;
+    setPlayingAudio({ ...playingAudio, audioUrl: getQuranUrl(playingAudio.id, reciter) });
+  }, [reciter]);
 
   const playCurrent = (audio: any, startRepeat: number, totalRepeats: number) => {
     stopAll();
 
     if (audio.isQuran || audio.audioUrl) {
-      // Play via HTML5 Audio
-      let url = audio.audioUrl;
-      if (!url) {
-        url = getQuranUrl(audio.id, reciter);
-      }
+      // Play via HTML5 Audio. Quran URLs are rebuilt from the selected reciter:
+      // the verse objects carry an Alafasy URL that would otherwise win over
+      // the user's reciter choice. Dhikr items keep their stored URL.
+      const url = audio.isQuran ? getQuranUrl(audio.id, reciter) : audio.audioUrl;
 
       if (!url) {
         console.warn('No audio URL available for:', audio.id);
@@ -162,12 +147,21 @@ export const AudioPlayer: React.FC = () => {
       audioObj.playbackRate = playbackSpeed;
       audioObj.muted = isMuted;
 
+      // Position / play state captured by a reciter switch, consumed once.
+      const startAt = resumeAtRef.current;
+      resumeAtRef.current = 0;
+      const wantPlay = shouldPlayRef.current;
+      shouldPlayRef.current = true;
+
       audioObj.addEventListener('timeupdate', () => {
         setCurrentTime(audioObj.currentTime);
       });
 
       audioObj.addEventListener('loadedmetadata', () => {
         setDuration(audioObj.duration);
+        if (startAt > 0 && startAt < audioObj.duration) {
+          audioObj.currentTime = startAt;
+        }
       });
 
       audioObj.addEventListener('ended', () => {
@@ -188,16 +182,25 @@ export const AudioPlayer: React.FC = () => {
 
         if (startRepeat < totalRepeats) {
           setRepeatProgress(startRepeat + 1);
-          incrementDhikrCount(audio.id, 100);
+          // Quran verses are not dhikr: counting them would pollute the
+          // dhikr tally with `quran_v_*` keys.
+          if (!audio.isQuran) incrementDhikrCount(audio.id, 100);
           playCurrent(audio, startRepeat + 1, totalRepeats);
         } else {
           setAudioPlaying(false);
-          incrementDhikrCount(audio.id, 100);
+          if (!audio.isQuran) incrementDhikrCount(audio.id, 100);
         }
       });
 
       audioObj.play()
-        .then(() => setAudioPlaying(true))
+        .then(() => {
+          if (!wantPlay) {
+            audioObj.pause();
+            setAudioPlaying(false);
+            return;
+          }
+          setAudioPlaying(true);
+        })
         .catch((err) => {
           console.error(`Audio playback failed for URL: ${url}`, err);
           console.warn('All audio mirrors failed. Falling back to TTS.');
@@ -249,7 +252,7 @@ export const AudioPlayer: React.FC = () => {
     utterance.onend = () => {
       if (currentRep < totalRep) {
         setRepeatProgress(currentRep + 1);
-        incrementDhikrCount(playingAudio?.id || '', 100);
+        if (!playingAudio?.isQuran) incrementDhikrCount(playingAudio?.id || '', 100);
         // Play next repetition after 1 second of tranquil silence
         setTimeout(() => {
           if (playingAudio) {
@@ -258,7 +261,7 @@ export const AudioPlayer: React.FC = () => {
         }, 1000);
       } else {
         setAudioPlaying(false);
-        incrementDhikrCount(playingAudio?.id || '', 100);
+        if (!playingAudio?.isQuran) incrementDhikrCount(playingAudio?.id || '', 100);
       }
     };
 

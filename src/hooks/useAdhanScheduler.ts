@@ -63,9 +63,13 @@ export const useAdhanScheduler = (): void => {
     };
   }, [lat, lon, method, reloadKey]);
 
-  // Unlock audio on first user gesture (browser autoplay policy).
+  // Unlock audio on first user gesture (browser autoplay policy). Prime the
+  // sound the user actually picked so prayer-time playback is already armed.
   useEffect(() => {
-    const unlock = () => adhanAudioService.unlock();
+    const unlock = () => {
+      const chosen = settingsRef.current.adhanSettings?.soundOption ?? DEFAULT_ADHAN.soundOption;
+      adhanAudioService.unlock(chosen);
+    };
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
   }, []);
@@ -122,7 +126,7 @@ export const useAdhanScheduler = (): void => {
                 : adhanSettings.soundOption === 'silent' || adhanSettings.soundOption === 'none'
                   ? 'تنبيه صامت — حان وقت الصلاة'
                   : `أذان ${prayer.nameAr}`,
-            icon: `${import.meta.env.BASE_URL}icon-192.png`,
+            icon: `${import.meta.env.BASE_URL}icons/icon-192.png`,
             dir: 'rtl',
           });
         }

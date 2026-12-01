@@ -1,5 +1,6 @@
 import { QURAN_SURAS } from '../data/quran';
 import { JUZ_INFO } from '../data/juzMapping';
+import { everyAyahVerseUrl } from './quranAudio';
 
 const QURAN_SURAH_NAMES_AR: Record<number, string> = {
   1: 'الفاتحة', 2: 'البقرة', 3: 'آل عمران', 4: 'النساء', 5: 'المائدة', 6: 'الأنعام', 7: 'الأعراف',
@@ -226,7 +227,7 @@ export class QuranComProvider implements IQuranProvider {
           verseKey: v.verse_key,
           textUthmani: cleanText,
           translationText: v.translations?.[0]?.text || '',
-          audioUrl: `https://everyayah.com/data/Alafasy_128kbps/${String(chapterId).padStart(3, '0')}${String(v.verse_number).padStart(3, '0')}.mp3`,
+          audioUrl: everyAyahVerseUrl(chapterId, v.verse_number),
         };
       });
 
@@ -371,7 +372,10 @@ export class QuranComProvider implements IQuranProvider {
           verseKey: v.verse_key,
           textUthmani: cleanText,
           translationText: v.translations?.[0]?.text || '',
-          audioUrl: `https://everyayah.com/data/Alafasy_128kbps/${v.verse_key.split(':')[0].padStart(3, '0')}${v.verse_key.split(':')[1].padStart(3, '0')}.mp3`,
+          audioUrl: everyAyahVerseUrl(
+            Number(v.verse_key.split(':')[0]),
+            Number(v.verse_key.split(':')[1])
+          ),
           pageNumber: v.page_number,
           juzNumber: v.juz_number,
         };
@@ -408,7 +412,10 @@ export class QuranComProvider implements IQuranProvider {
           verseKey: v.verse_key,
           textUthmani: cleanText,
           translationText: v.translations?.[0]?.text || '',
-          audioUrl: `https://everyayah.com/data/Alafasy_128kbps/${v.verse_key.split(':')[0].padStart(3, '0')}${v.verse_key.split(':')[1].padStart(3, '0')}.mp3`,
+          audioUrl: everyAyahVerseUrl(
+            Number(v.verse_key.split(':')[0]),
+            Number(v.verse_key.split(':')[1])
+          ),
           pageNumber: v.page_number,
           juzNumber: v.juz_number,
         };
@@ -465,7 +472,7 @@ export class LocalQuranProvider implements IQuranProvider {
       verseKey: `${chapterId}:${v.number}`,
       textUthmani: v.text,
       translationText: 'Translation offline placeholder.',
-      audioUrl: `https://everyayah.com/data/Alafasy_128kbps/${String(chapterId).padStart(3, '0')}${String(v.number).padStart(3, '0')}.mp3`,
+      audioUrl: everyAyahVerseUrl(chapterId, v.number),
     }));
   }
 
@@ -477,7 +484,7 @@ export class LocalQuranProvider implements IQuranProvider {
   }
 
   async getChapterAudio(chapterId: number, reciterId?: number): Promise<string> {
-    return `https://everyayah.com/data/Alafasy_128kbps/${String(chapterId).padStart(3, '0')}001.mp3`;
+    return everyAyahVerseUrl(chapterId, 1);
   }
 
   async searchQuran(query: string): Promise<QuranSearchResult[]> {
@@ -527,7 +534,7 @@ export class LocalQuranProvider implements IQuranProvider {
             verseKey: `${s}:${verseData.number}`,
             textUthmani: verseData.text,
             translationText: '',
-            audioUrl: `https://everyayah.com/data/Alafasy_128kbps/${String(s).padStart(3, '0')}${String(verseData.number).padStart(3, '0')}.mp3`,
+            audioUrl: everyAyahVerseUrl(s, verseData.number),
             pageNumber: 0,
             juzNumber,
           });
@@ -552,7 +559,7 @@ export class LocalQuranProvider implements IQuranProvider {
         verseKey: `${location.surah}:${vv.number}`,
         textUthmani: vv.text,
         translationText: '',
-        audioUrl: `https://everyayah.com/data/Alafasy_128kbps/${String(location.surah).padStart(3, '0')}${String(vv.number).padStart(3, '0')}.mp3`,
+        audioUrl: everyAyahVerseUrl(location.surah, vv.number),
         pageNumber,
         juzNumber: 0,
       }));

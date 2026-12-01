@@ -4,6 +4,8 @@ import { showAppNotification } from './notify';
 class AdhanAudioService {
   private static audioElement: HTMLAudioElement | null = null;
   private static volumeLevel = 80; // percent — kept here so it applies even before the element exists.
+  /** Incremented on every real playback so a pending unlock() can tell it lost the element. */
+  private static playToken = 0;
 
   /** Prefix a relative audio path with the app base path (e.g. /ZAD/ on GH Pages). */
   private static prefixBase(url: string): string {
@@ -58,8 +60,12 @@ class AdhanAudioService {
       }
 
       const audio = AdhanAudioService.audioElement;
+      // Any pending unlock() must not pause/mute this playback.
+      AdhanAudioService.playToken += 1;
       // Apply the stored level on every playback (fixes first-play ignoring the slider).
       audio.volume = Math.min(Math.max(AdhanAudioService.volumeLevel / 100, 0), 1);
+      // unlock() primes the element muted; make sure the real adhan is audible.
+      audio.muted = false;
       audio.src = url;
       audio.load();
 
@@ -68,7 +74,7 @@ class AdhanAudioService {
       } catch {
         void showAppNotification('حان وقت الصلاة', {
           body: 'تعذر تشغيل صوت الأذان. الرجاء التحقق من مستوى الصوت.',
-          icon: `${import.meta.env.BASE_URL}icon-192.png`,
+          icon: `${import.meta.env.BASE_URL}icons/icon-192.png`,
           dir: 'rtl',
         });
       }
@@ -89,8 +95,13 @@ class AdhanAudioService {
    * (at prayer time) is allowed by browser autoplay policies. We prime the
    * persistent HTMLAudioElement (the one actually used for playback) rather
    * than a throwaway AudioContext, since the latter does not arm the element.
+   *
+   * Pass the sound the user actually chose: priming a fixed file would make
+   * prayer-time playback download the real one from scratch (up to 6.5 MB),
+   * and users on 'none'/'silent'/'vibration' would stream 400 KB for nothing.
    */
-  static unlock(): void {
+  static unlock(soundId = 'makkah'): void {
+    if (soundId === 'none' || soundId === 'silent' || soundId === 'vibration') return;
     try {
       if (!AdhanAudioService.audioElement) {
         AdhanAudioService.audioElement = new Audio();
@@ -98,22 +109,28 @@ class AdhanAudioService {
         AdhanAudioService.audioElement.volume = Math.min(Math.max(AdhanAudioService.volumeLevel / 100, 0), 1);
       }
       const audio = AdhanAudioService.audioElement;
-      const url = AdhanAudioService.resolveUrl('makkah');
-      if (url) {
-        // Muted silent playback inside the gesture arms the element for
-        // sticky-activation policies without an audible blip.
-        audio.muted = true;
-        audio.src = url;
-        void audio
-          .play()
-          .then(() => {
-            audio.pause();
-            audio.muted = false;
-          })
-          .catch(() => {
-            audio.muted = false;
-          });
+      const url = AdhanAudioService.resolveUrl(soundId);
+      if (!url) {
+        return;
       }
+      const token = AdhanAudioService.playToken;
+      const wasMuted = audio.muted;
+      // Muted silent playback inside the gesture arms the element for
+      // sticky-activation policies without an audible blip.
+      audio.muted = true;
+      audio.src = url;
+      void audio
+        .play()
+        .then(() => {
+          // A real playback started meanwhile (e.g. the preview button that
+          // triggered this gesture) — leave it alone.
+          if (token !== AdhanAudioService.playToken) return;
+          audio.pause();
+          audio.muted = wasMuted;
+        })
+        .catch(() => {
+          if (token === AdhanAudioService.playToken) audio.muted = wasMuted;
+        });
     } catch {
       // ignore — best effort only
     }
