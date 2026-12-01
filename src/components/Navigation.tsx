@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Sun, Moon, Search, BookOpen, Compass, Settings, Home, Book } from 'lucide-react';
+import { Sun, Moon, Search, BookOpen, Compass, Settings, Home, Book, User } from 'lucide-react';
 import { ZadMark } from './ZadMark';
 
 export const Navigation: React.FC = () => {
@@ -34,16 +34,11 @@ export const Navigation: React.FC = () => {
           <div className="flex items-center gap-4" id="header-left-actions">
             <button
               onClick={() => handleTabChange('settings')}
-              className="relative h-8 w-8 overflow-hidden rounded-full border border-border-custom bg-surface-muted transition-transform hover:scale-105 active:scale-95"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border-custom bg-surface-muted text-text-secondary transition-transform hover:scale-105 active:scale-95"
               aria-label="Profile Settings"
               id="btn-profile"
             >
-              <img
-                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&auto=format&fit=crop&q=60&referrerpolicy=no-referrer"
-                alt="Profile"
-                className="h-full w-full object-cover"
-                referrerPolicy="no-referrer"
-              />
+              <User className="h-4 w-4" />
             </button>
             
             <button
