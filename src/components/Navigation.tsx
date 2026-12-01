@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Sun, Moon, Search, BookOpen, Compass, Settings, Home, Book } from 'lucide-react';
+import { ZadMark } from './ZadMark';
 
 export const Navigation: React.FC = () => {
   const { activeTab, setActiveTab, settings, updateSettings, setActiveCategory } = useApp();
@@ -96,7 +97,7 @@ export const Navigation: React.FC = () => {
               id="brand-logo-btn"
             >
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white shadow-sm transition-transform group-hover:scale-105 active:scale-95" id="brand-badge">
-                <span className="arabic-text font-bold text-lg select-none">ز</span>
+                <ZadMark className="h-6 w-6" />
               </div>
               <div className="flex flex-col items-end leading-none" id="brand-text">
                 <span className="font-bold tracking-wider text-xl text-primary font-sans select-none">ZAD</span>

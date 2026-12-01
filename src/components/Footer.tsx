@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
+import { ZadMark } from './ZadMark';
 
 export const Footer: React.FC = () => {
   const { settings, setActiveTab } = useApp();
@@ -55,6 +56,7 @@ export const Footer: React.FC = () => {
         {/* Right Side (RTL: Left side): Brand & copyright */}
         <div className="flex flex-col sm:items-end items-center gap-1 order-1 sm:order-2 text-center sm:text-right" id="footer-brand">
           <div className="flex items-center gap-1.5" id="footer-brand-logo">
+            <ZadMark className="h-4 w-4 text-primary" />
             <span className="font-extrabold tracking-wider text-primary text-sm font-sans select-none">ZAD</span>
             <span className="arabic-text text-sm font-bold text-text-primary select-none">زاد</span>
           </div>
