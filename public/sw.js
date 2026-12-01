@@ -1,4 +1,6 @@
-const CACHE = 'zad-cache-v1';
+// Bump the version whenever static assets change: non-navigation requests are
+// cache-first, so a returning visitor would otherwise keep the old icons.
+const CACHE = 'zad-cache-v2';
 const APP_SHELL = ['/ZAD/', '/ZAD/index.html', '/ZAD/manifest.json'];
 
 self.addEventListener('install', (event) => {
