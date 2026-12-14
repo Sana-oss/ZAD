@@ -14,9 +14,14 @@ import {
   ArrowUp,
   List,
   ChevronLeft,
+  ChevronDown,
+  Bookmark,
+  MapPin,
+  SlidersHorizontal,
+  X,
   Play
 } from 'lucide-react';
-import { quranService, QuranChapter, QuranVerse, TafsirData, JuzItem } from '../services/quranService';
+import { quranService, QuranChapter, QuranVerse, QuranSearchResult, TafsirData, JuzItem } from '../services/quranService';
 import { JUZ_INFO, TOTAL_PAGES } from '../data/juzMapping';
 
 const VerseMarker: React.FC<{ number: number }> = ({ number }) => {
@@ -83,12 +88,130 @@ export const QuranSection: React.FC = () => {
   const [copiedVerseNumber, setCopiedVerseNumber] = useState<number | null>(null);
 
   // Quran.com Display Settings
-  const [showTranslation, setShowTranslation] = useState(false);
-  const [readingMode, setReadingMode] = useState<'verse' | 'continuous'>('continuous');
+  const [showTranslation, setShowTranslation] = useState<boolean>(settings.quranShowTranslation ?? false);
+  const [readingMode, setReadingMode] = useState<'verse' | 'continuous'>(
+    settings.quranReadingMode === 'verse' ? 'verse' : 'continuous',
+  );
   const [quranTheme, setQuranTheme] = useState<'white' | 'cream'>(
     (settings.quranTheme as 'white' | 'cream') || 'white'
   );
-  const [fontSizePercent, setFontSizePercent] = useState<number>(100);
+  const [fontSizePercent, setFontSizePercent] = useState<number>(() => {
+    const saved = settings.quranFontPercent;
+    return typeof saved === 'number' && saved >= 80 && saved <= 180 ? saved : 100;
+  });
+  const [showSettingsSheet, setShowSettingsSheet] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<'index' | 'verses' | 'bookmarks'>('index');
+  const [verseResults, setVerseResults] = useState<QuranSearchResult[]>([]);
+  const [searchingVerses, setSearchingVerses] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [gotoVerseInput, setGotoVerseInput] = useState('');
+  // On phones the index is a drawer: picking an entry should reveal the text.
+  const closeSidebarOnMobile = () => {
+    if (window.innerWidth < 1024) setShowSidebar(false);
+  };
+
+  // Jump to a verse: "Continue reading" already switches to the surah and
+  // scrolls to the verse once it has loaded.
+  const goToVerse = (surahNumber: number, verseNumber: number) => {
+    setQuranContinueTarget({ surahNumber, verseNumber });
+    closeSidebarOnMobile();
+  };
+
+  // Bookmarks (any number of verses, kept in settings).
+  const bookmarks = settings.quranBookmarks ?? [];
+  const verseSurahOf = (v: QuranVerse) => parseInt(v.verseKey.split(':')[0], 10) || selectedSurahNum;
+  const isBookmarked = (v: QuranVerse) =>
+    bookmarks.some((b) => b.surahNumber === verseSurahOf(v) && b.verseNumber === v.verseNumber);
+  const toggleBookmark = (v: QuranVerse) => {
+    const surahNumber = verseSurahOf(v);
+    if (isBookmarked(v)) {
+      updateSettings({
+        quranBookmarks: bookmarks.filter((b) => !(b.surahNumber === surahNumber && b.verseNumber === v.verseNumber)),
+      });
+    } else {
+      updateSettings({
+        quranBookmarks: [
+          { surahNumber, verseNumber: v.verseNumber, text: v.textUthmani.slice(0, 90), createdAt: Date.now() },
+          ...bookmarks,
+        ],
+      });
+    }
+  };
+  const removeBookmark = (b: { surahNumber: number; verseNumber: number }) =>
+    updateSettings({
+      quranBookmarks: bookmarks.filter((x) => !(x.surahNumber === b.surahNumber && x.verseNumber === b.verseNumber)),
+    });
+
+  // "2:255" in the search box jumps straight to that verse.
+  const toLatinDigits = (str: string) => str.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const verseRef = (() => {
+    const m = toLatinDigits(quranSearchQuery).match(/^\s*(\d{1,3})\s*[:\-/،]\s*(\d{1,3})\s*$/);
+    if (!m) return null;
+    const surah = Number(m[1]);
+    const verse = Number(m[2]);
+    const ch = chapters.find((x) => x.id === surah);
+    return ch && verse >= 1 && verse <= ch.versesCount ? { surah, verse, name: ch.nameArabic } : null;
+  })();
+
+  // Full-text verse search (debounced), only while that tab is open.
+  useEffect(() => {
+    const q = quranSearchQuery.trim();
+    if (sidebarTab !== 'verses' || q.length < 2 || /^[\d٠-٩\s:\-/،]+$/.test(q)) {
+      setVerseResults([]);
+      setSearchingVerses(false);
+      setSearchFailed(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchingVerses(true);
+    setSearchFailed(false);
+    const timer = window.setTimeout(async () => {
+      try {
+        const r = await quranService.searchQuran(q);
+        if (!cancelled) setVerseResults(r);
+      } catch {
+        if (!cancelled) {
+          setVerseResults([]);
+          setSearchFailed(true);
+        }
+      } finally {
+        if (!cancelled) setSearchingVerses(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [quranSearchQuery, sidebarTab]);
+  // Height of the app's sticky header, so the reading bar can stick beneath it.
+  const [headerH, setHeaderH] = useState(0);
+  useEffect(() => {
+    const measure = () => setHeaderH(document.getElementById('desktop-header')?.offsetHeight ?? 0);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  // Remember the reading preferences between sessions.
+  useEffect(() => {
+    updateSettings({
+      quranFontPercent: fontSizePercent,
+      quranReadingMode: readingMode,
+      quranShowTranslation: showTranslation,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fontSizePercent, readingMode, showTranslation]);
+  // Phones get a smaller base size and tighter paddings so a line holds more
+  // than two or three words.
+  const [isNarrow, setIsNarrow] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const quranFontPx = isNarrow ? fontSizePercent * 0.08 + 16 : fontSizePercent * 0.18 + 18;
   const [isSavedProgress, setIsSavedProgress] = useState(false);
   const [showSidebar, setShowSidebar] = useState(true);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -132,12 +255,14 @@ export const QuranSection: React.FC = () => {
       if (viewMode === 'surah' && verses.length > 0) {
         const now = Date.now();
         if (now - lastTrackSaveTimeRef.current > 700) {
-          const rowEls = document.querySelectorAll('[id^="verse-row-"]');
+          // Verse elements are `verse-row-N` in verse-by-verse mode and
+          // `verse-inline-N` in continuous reading (the default).
+          const rowEls = document.querySelectorAll('[id^="verse-row-"], [id^="verse-inline-"]');
           let topVerse = -1;
           for (const el of Array.from(rowEls)) {
             const rect = (el as HTMLElement).getBoundingClientRect();
-            if (rect.top <= 120) {
-              const num = parseInt((el as HTMLElement).id.replace('verse-row-', ''), 10);
+            if (rect.top <= headerH + 100) {
+              const num = parseInt((el as HTMLElement).id.replace(/^verse-(row|inline)-/, ''), 10);
               if (!isNaN(num)) topVerse = num;
             } else {
               break;
@@ -164,7 +289,7 @@ export const QuranSection: React.FC = () => {
     handleScroll();
     
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [verses, quranTheme, fontSizePercent, showTranslation, readingMode, viewMode, selectedSurahNum]);
+  }, [verses, quranTheme, fontSizePercent, showTranslation, readingMode, viewMode, selectedSurahNum, headerH]);
 
   // Active Tafsir State
   const [activeTafsirVerse, setActiveTafsirVerse] = useState<QuranVerse | null>(null);
@@ -259,21 +384,30 @@ export const QuranSection: React.FC = () => {
     }
   }, [quranContinueTarget]);
 
-  // 2c. When verses are loaded and a continue target is set, scroll to the saved verse
+  // 2c. When the target surah's verses are loaded, scroll to the verse and highlight it.
   useEffect(() => {
     if (
       quranContinueTarget &&
       viewMode === 'surah' &&
+      !loadingVerses &&
       verses.length > 0 &&
-      selectedSurahNum === quranContinueTarget.surahNumber
+      selectedSurahNum === quranContinueTarget.surahNumber &&
+      // `verses` may still hold the previous surah while the new one loads.
+      verses[0].verseKey.startsWith(`${quranContinueTarget.surahNumber}:`)
     ) {
-      const el = document.getElementById(`verse-row-${quranContinueTarget.verseNumber}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      const n = quranContinueTarget.verseNumber;
+      // Wait a frame so the verse elements exist after render.
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`verse-row-${n}`) ?? document.getElementById(`verse-inline-${n}`);
+        if (el) {
+          const top = el.getBoundingClientRect().top + window.scrollY - (headerH + 140);
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+          setActiveVerseNumber(n);
+        }
+      });
       setQuranContinueTarget(null);
     }
-  }, [quranContinueTarget, verses, viewMode, selectedSurahNum]);
+  }, [quranContinueTarget, verses, viewMode, selectedSurahNum, loadingVerses]);
 
   // 3. Save Reading Progress to User Settings
   const handleSaveProgress = (verseNumber = 1) => {
@@ -379,7 +513,7 @@ export const QuranSection: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8" id="quran-root">
+    <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-8 overflow-x-clip" id="quran-root">
       
       {/* Reading Progress Track (Fixed at top) */}
       <div 
@@ -399,205 +533,222 @@ export const QuranSection: React.FC = () => {
         {/* Left Mushaf Content Area */}
         <div className={`flex flex-col gap-5 order-2 lg:order-1 w-full transition-all duration-300 ${showSidebar ? 'lg:col-span-8' : 'lg:col-span-12'}`} id="quran-reading-pane">
           
-          {/* Header toolbar */}
-          <div className="flex flex-col gap-3 p-4 rounded-3xl border border-border-custom bg-surface shadow-sm" id="reading-toolbar">
-            
-            {/* Row 1: Primary Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2 w-full" id="toolbar-actions-row">
-              
-              {/* Action Buttons Block */}
-              <div className="flex flex-wrap items-center gap-2" id="toolbar-actions-block">
-              {/* Sidebar Index/Search Toggle */}
-              <button
-                onClick={() => setShowSidebar(!showSidebar)}
-                className={`flex items-center justify-center gap-1.5 rounded-full text-xs font-bold px-4 py-2 border cursor-pointer transition-all active-press ${
-                  showSidebar 
-                    ? 'bg-primary/15 border-primary/30 text-primary' 
-                    : 'bg-primary text-white border-primary hover:bg-primary-hover shadow-sm'
-                }`}
-                id="btn-toggle-sidebar"
-                title={isAr ? 'عرض/إخفاء الفهرس والبحث' : 'Show/Hide Index and Search'}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span className="arabic-text">{isAr ? 'الفهرس والبحث' : 'Sura Index & Search'}</span>
-              </button>
+          {/* Sticky reading bar: where am I + play + settings */}
+          <div
+            className="sticky z-30 flex items-center justify-between gap-2 rounded-2xl border border-border-custom bg-surface/95 backdrop-blur-md px-3 py-2 shadow-sm"
+            style={{ top: headerH + 8 }}
+            id="reading-topbar"
+          >
+            <button
+              onClick={() => setShowSettingsSheet(true)}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border-custom bg-surface-muted text-text-primary active-press cursor-pointer"
+              title={isAr ? 'إعدادات القراءة' : 'Reading settings'}
+              aria-label={isAr ? 'إعدادات القراءة' : 'Reading settings'}
+              id="btn-open-reading-settings"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
 
-              {/* Save Progress */}
-              <button
-                onClick={() => handleSaveProgress(1)}
-                className="flex items-center justify-center gap-2 rounded-full bg-primary/5 text-primary border border-primary/10 text-xs font-bold px-4 py-2 hover:bg-primary/10 active-press transition-colors cursor-pointer"
-                id="btn-save-progress"
-              >
-                <BookMarked className="h-3.5 w-3.5" />
-                <span className="arabic-text">{isSavedProgress ? 'تم حفظ التقدم!' : 'حفظ موضع القراءة'}</span>
-              </button>
-
-              {/* Translation Toggle - only in verse mode */}
-              {readingMode === 'verse' && (
-                <button
-                  onClick={() => setShowTranslation(!showTranslation)}
-                  className={`flex items-center justify-center gap-1.5 rounded-full text-xs font-bold px-4 py-2 border cursor-pointer transition-all active-press ${
-                    showTranslation 
-                      ? 'bg-primary/5 border-primary/20 text-primary' 
-                      : 'bg-surface border-border-custom text-text-secondary hover:text-text-primary'
-                  }`}
-                  id="btn-toggle-translation"
-                  title={isAr ? 'إظهار الترجمة الإنجليزية' : 'Show English Translation'}
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                  <span className="arabic-text">{isAr ? 'الترجمة' : 'Translation'}</span>
-                </button>
-              )}
-              </div>
-
-              {/* Play All Verses (Row 1 right side) */}
-              <button
-                onClick={handlePlayAll}
-                disabled={!verses.length}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                  !verses.length
-                    ? 'opacity-40 cursor-not-allowed'
-                    : 'bg-primary text-white hover:bg-primary-hover shadow-sm active-press'
-                }`}
-                title={isAr ? 'تشغيل الكل' : 'Play All Verses'}
-              >
-                <Play className="h-3.5 w-3.5" />
-                <span>{isAr ? 'تشغيل الكل' : 'Play All'}</span>
-              </button>
-
-            </div>
-
-            {/* Row 2: Display & Navigation Preferences */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 sm:border-t sm:border-border-custom/40 w-full" id="toolbar-display-row">
-
-            {/* View Mode Toggle: Surah / Juz / Page */}
-            <div className="flex rounded-full border border-border-custom p-0.5 bg-surface-muted" id="view-mode-toggle">
-              <button
-                onClick={() => setViewMode('surah')}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold arabic-text transition-all cursor-pointer ${
-                  viewMode === 'surah' 
-                    ? 'bg-surface text-text-primary shadow-sm' 
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                title={isAr ? 'عرض حسب السور' : 'View by Surah'}
-              >
-                <List className="h-3.5 w-3.5" />
-                <span>{isAr ? 'سور' : 'Surah'}</span>
-              </button>
-              <button
-                onClick={() => setViewMode('juz')}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold arabic-text transition-all cursor-pointer ${
-                  viewMode === 'juz' 
-                    ? 'bg-surface text-text-primary shadow-sm' 
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                title={isAr ? 'عرض حسب الأجزاء' : 'View by Juz'}
-              >
-                <BookMarked className="h-3.5 w-3.5" />
-                <span>{isAr ? 'جزء' : 'Juz'}</span>
-              </button>
-              <button
-                onClick={() => setViewMode('page')}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold arabic-text transition-all cursor-pointer ${
-                  viewMode === 'page' 
-                    ? 'bg-surface text-text-primary shadow-sm' 
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                title={isAr ? 'عرض حسب الصفحات' : 'View by Page'}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>{isAr ? 'صفحة' : 'Page'}</span>
-              </button>
-            </div>
-
-            {/* Reading Mode Toggle */}
-            <div className="flex rounded-full border border-border-custom p-0.5 bg-surface-muted mx-1" id="reading-mode-toggle">
-              <button
-                onClick={() => setReadingMode('continuous')}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold arabic-text transition-all cursor-pointer ${
-                  readingMode === 'continuous' 
-                    ? 'bg-surface text-text-primary shadow-sm' 
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                id="btn-mode-continuous"
-                title={isAr ? 'قراءة متصلة' : 'Continuous Reading'}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>{isAr ? 'قراءة' : 'Reading'}</span>
-              </button>
-              <button
-                onClick={() => setReadingMode('verse')}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold arabic-text transition-all cursor-pointer ${
-                  readingMode === 'verse' 
-                    ? 'bg-surface text-text-primary shadow-sm' 
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                id="btn-mode-verse"
-                title={isAr ? 'قراءة آية بآية' : 'Verse by Verse'}
-              >
-                <AlignJustify className="h-3.5 w-3.5" />
-                <span>{isAr ? 'آية آية' : 'Verse by Verse'}</span>
-              </button>
-            </div>
-
-            {/* Font size adjustments */}
-            <div className="flex items-center gap-3 bg-surface-muted/30 px-3 py-1.5 rounded-full border border-border-custom/50" id="font-size-adjuster">
-              <button
-                onClick={() => setFontSizePercent((prev) => Math.max(80, prev - 20))}
-                className="rounded-full p-1 text-text-primary bg-surface hover:bg-surface-muted transition-colors border border-border-custom shadow-sm cursor-pointer"
-                title="تصغير الخط"
-                id="btn-font-decrease"
-              >
-                <ZoomOut className="h-3.5 w-3.5" />
-              </button>
-              
-              <span className="font-sans font-extrabold text-xs text-text-secondary select-none">
-                {fontSizePercent}%
+            <button
+              onClick={() => setShowSidebar(!showSidebar)}
+              className="flex min-w-0 flex-1 flex-col items-center rounded-xl px-2 py-1 cursor-pointer"
+              title={isAr ? 'الفهرس والبحث' : 'Index & search'}
+              id="btn-toggle-sidebar"
+            >
+              <span className="flex items-center gap-1 arabic-text text-sm font-black text-text-primary max-w-full">
+                <span className="truncate">
+                  {viewMode === 'surah'
+                    ? `سورة ${selectedSurah?.nameArabic ?? ''}`
+                    : viewMode === 'juz'
+                      ? JUZ_INFO[selectedJuzNum - 1]?.nameAr || `الجزء ${selectedJuzNum}`
+                      : `${isAr ? 'الصفحة' : 'Page'} ${selectedPageNum}`}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-primary" />
               </span>
+              <span className="arabic-text text-[10px] font-bold text-text-secondary truncate max-w-full">
+                {viewMode === 'surah' && selectedSurah
+                  ? `${selectedSurah.revelationPlace === 'makkah' ? 'مكية' : 'مدنية'} · ${selectedSurah.versesCount} آيات${selectedSurah.pages?.[0] ? ` · ص ${selectedSurah.pages[0]}` : ''}`
+                  : viewMode === 'juz'
+                    ? JUZ_INFO[selectedJuzNum - 1]?.surahNameAr || ''
+                    : isAr ? `من ${TOTAL_PAGES} صفحة` : `of ${TOTAL_PAGES}`}
+              </span>
+            </button>
 
-              <button
-                onClick={() => setFontSizePercent((prev) => Math.min(180, prev + 20))}
-                className="rounded-full p-1 text-text-primary bg-surface hover:bg-surface-muted transition-colors border border-border-custom shadow-sm cursor-pointer"
-                title="تكبير الخط"
-                id="btn-font-increase"
-              >
-                <ZoomIn className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {/* Reading panel background theme toggle */}
-            <div className="flex rounded-full border border-border-custom p-0.5 bg-surface-muted" id="reading-theme-toggle">
-              <button
-                onClick={() => setQuranTheme('cream')}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold arabic-text transition-all cursor-pointer ${
-                  quranTheme === 'cream' 
-                    ? 'bg-[#FAF6EC] text-[#2B2519] shadow-sm' 
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                id="btn-theme-cream"
-              >
-                كريمي
-              </button>
-              <button
-                onClick={() => setQuranTheme('white')}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold arabic-text transition-all cursor-pointer ${
-                  quranTheme === 'white' 
-                    ? 'bg-surface text-text-primary shadow-sm' 
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                id="btn-theme-white"
-              >
-                أبيض
-              </button>
-            </div>
-
-            </div>
-
+            <button
+              onClick={handlePlayAll}
+              disabled={!verses.length}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all ${
+                !verses.length
+                  ? 'opacity-40 cursor-not-allowed bg-primary text-white'
+                  : 'bg-primary text-white hover:bg-primary-hover shadow-sm active-press cursor-pointer'
+              }`}
+              title={isAr ? 'تشغيل الكل' : 'Play All Verses'}
+              aria-label={isAr ? 'تشغيل الكل' : 'Play All Verses'}
+              id="btn-play-all"
+            >
+              <Play className="h-4 w-4" />
+            </button>
           </div>
+
+          {/* Reading settings bottom sheet */}
+          {showSettingsSheet && (
+            <>
+              <div
+                className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-xs animate-fade-in"
+                onClick={() => setShowSettingsSheet(false)}
+                id="reading-settings-backdrop"
+              />
+              <div
+                className="fixed inset-x-0 bottom-0 z-[80] mx-auto w-full max-w-md rounded-t-3xl border border-border-custom bg-surface p-5 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto"
+                role="dialog"
+                aria-label={isAr ? 'إعدادات القراءة' : 'Reading settings'}
+                id="reading-settings-sheet"
+              >
+                <div className="mb-5 flex items-center justify-between">
+                  <button
+                    onClick={() => setShowSettingsSheet(false)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-muted text-text-secondary cursor-pointer"
+                    aria-label={isAr ? 'إغلاق' : 'Close'}
+                    id="btn-close-reading-settings"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                  <h3 className="arabic-text text-base font-black text-text-primary">إعدادات القراءة</h3>
+                </div>
+
+                {([
+                  {
+                    label: 'طريقة العرض',
+                    id: 'view-mode-toggle',
+                    value: viewMode,
+                    onChange: (v: string) => setViewMode(v as 'surah' | 'juz' | 'page'),
+                    options: [['surah', 'سور'], ['juz', 'جزء'], ['page', 'صفحة']],
+                  },
+                  {
+                    label: 'نمط القراءة',
+                    id: 'reading-mode-toggle',
+                    value: readingMode,
+                    onChange: (v: string) => setReadingMode(v as 'verse' | 'continuous'),
+                    options: [['continuous', 'قراءة متصلة'], ['verse', 'آية آية']],
+                  },
+                  {
+                    label: 'لون الصفحة',
+                    id: 'reading-theme-toggle',
+                    value: quranTheme,
+                    onChange: (v: string) => setQuranTheme(v as 'white' | 'cream'),
+                    options: [['cream', 'كريمي'], ['white', 'أبيض']],
+                  },
+                ]).map((group) => (
+                  <div key={group.id} className="mb-5" id={group.id}>
+                    <p className="arabic-text mb-2 text-xs font-bold text-text-secondary">{group.label}</p>
+                    <div className="flex gap-1 rounded-2xl border border-border-custom bg-surface-muted p-1">
+                      {group.options.map(([val, text]) => (
+                        <button
+                          key={val}
+                          onClick={() => group.onChange(val)}
+                          className={`arabic-text flex-1 rounded-xl px-3 py-2.5 text-xs font-bold transition-all cursor-pointer ${
+                            group.value === val
+                              ? 'bg-primary text-white shadow-sm'
+                              : 'text-text-secondary hover:text-text-primary'
+                          }`}
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+
+                <div className="mb-5" id="font-size-adjuster">
+                  <p className="arabic-text mb-2 text-xs font-bold text-text-secondary">حجم الخط</p>
+                  <div className="flex items-center justify-between gap-4 rounded-2xl border border-border-custom bg-surface-muted p-2">
+                    <button
+                      onClick={() => setFontSizePercent((prev) => Math.min(180, prev + 20))}
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-surface border border-border-custom text-text-primary cursor-pointer"
+                      aria-label="تكبير الخط"
+                      id="btn-font-increase"
+                    >
+                      <ZoomIn className="h-4 w-4" />
+                    </button>
+                    <span className="font-sans text-sm font-extrabold text-text-primary select-none">{fontSizePercent}%</span>
+                    <button
+                      onClick={() => setFontSizePercent((prev) => Math.max(80, prev - 20))}
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-surface border border-border-custom text-text-primary cursor-pointer"
+                      aria-label="تصغير الخط"
+                      id="btn-font-decrease"
+                    >
+                      <ZoomOut className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {readingMode === 'verse' && (
+                  <button
+                    onClick={() => setShowTranslation(!showTranslation)}
+                    className={`mb-3 flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-xs font-bold cursor-pointer ${
+                      showTranslation
+                        ? 'border-primary/30 bg-primary/5 text-primary'
+                        : 'border-border-custom bg-surface-muted text-text-secondary'
+                    }`}
+                    id="btn-toggle-translation"
+                  >
+                    <Globe className="h-4 w-4" />
+                    <span className="arabic-text">{isAr ? 'إظهار الترجمة' : 'Show translation'}</span>
+                  </button>
+                )}
+
+                {viewMode === 'surah' && selectedSurah && (
+                  <div className="mb-5" id="goto-verse">
+                    <p className="arabic-text mb-2 text-xs font-bold text-text-secondary">
+                      الانتقال إلى آية (١ – {selectedSurah.versesCount})
+                    </p>
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const n = Number(toLatinDigits(gotoVerseInput));
+                        if (Number.isInteger(n) && n >= 1 && n <= selectedSurah.versesCount) {
+                          setShowSettingsSheet(false);
+                          setGotoVerseInput('');
+                          goToVerse(selectedSurah.id, n);
+                        }
+                      }}
+                    >
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={gotoVerseInput}
+                        onChange={(e) => setGotoVerseInput(e.target.value)}
+                        placeholder="رقم الآية"
+                        className="arabic-text flex-1 rounded-2xl border border-border-custom bg-surface-muted px-4 py-3 text-center text-sm font-bold focus:border-primary focus:outline-none"
+                        id="goto-verse-input"
+                      />
+                      <button
+                        type="submit"
+                        className="arabic-text rounded-2xl bg-primary px-6 py-3 text-xs font-bold text-white cursor-pointer"
+                        id="btn-goto-verse"
+                      >
+                        اذهب
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                <button
+                  onClick={() => handleSaveProgress(lastTrackedVerseRef.current > 0 ? lastTrackedVerseRef.current : 1)}
+                  className="flex w-full items-center justify-between rounded-2xl border border-primary/15 bg-primary/5 px-4 py-3 text-xs font-bold text-primary cursor-pointer"
+                  id="btn-save-progress"
+                >
+                  <MapPin className="h-4 w-4" />
+                  <span className="arabic-text">{isSavedProgress ? 'تم حفظ التقدم!' : 'حفظ موضع القراءة'}</span>
+                </button>
+              </div>
+            </>
+          )}
 
           {/* Reading panel */}
           <div 
-            className={`rounded-3xl border transition-all duration-300 p-6 sm:p-10 shadow-sm flex flex-col items-center relative overflow-visible min-h-[550px] ${
+            className={`rounded-3xl border transition-all duration-300 px-3 py-6 sm:p-10 shadow-sm flex flex-col items-center relative overflow-visible min-h-[550px] ${
               quranTheme === 'cream' 
                 ? 'bg-[#FAF6EC] border-[#E8DFC9] text-[#2B2519]' 
                 : 'bg-surface border-border-custom text-text-primary'
@@ -618,7 +769,7 @@ export const QuranSection: React.FC = () => {
 
             {/* Active Header Block - Mode aware */}
             {viewMode === 'surah' && selectedSurah ? (
-              <div className="text-center mb-8" id="mushaf-surah-header">
+              <div className="text-center mb-6 sm:mb-8" id="mushaf-surah-header">
                 <h2 className="arabic-text text-2xl sm:text-3xl font-black text-primary" id="mushaf-surah-title">
                   سُورَةُ {selectedSurah.nameArabic}
                 </h2>
@@ -627,11 +778,11 @@ export const QuranSection: React.FC = () => {
                 </p>
               </div>
             ) : viewMode === 'surah' ? (
-              <div className="text-center mb-8" id="mushaf-surah-header-fallback">
+              <div className="text-center mb-6 sm:mb-8" id="mushaf-surah-header-fallback">
                 <h2 className="arabic-text text-2xl sm:text-3xl font-black text-primary">سُورَةُ الفَاتِحَة</h2>
               </div>
             ) : viewMode === 'juz' ? (
-              <div className="text-center mb-8" id="mushaf-juz-header">
+              <div className="text-center mb-6 sm:mb-8" id="mushaf-juz-header">
                 <h2 className="arabic-text text-2xl sm:text-3xl font-black text-primary">
                   {JUZ_INFO[selectedJuzNum - 1]?.nameAr || `الجزء ${selectedJuzNum}`}
                 </h2>
@@ -640,7 +791,7 @@ export const QuranSection: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div className="text-center mb-8" id="mushaf-page-header">
+              <div className="text-center mb-6 sm:mb-8" id="mushaf-page-header">
                 <h2 className="arabic-text text-2xl sm:text-3xl font-black text-primary">
                   {isAr ? 'الصفحة' : 'Page'} {selectedPageNum}
                 </h2>
@@ -653,7 +804,7 @@ export const QuranSection: React.FC = () => {
             {/* Surah Bismillah - only in surah mode */}
             {viewMode === 'surah' && selectedSurahNum !== 1 && selectedSurahNum !== 9 && (
               <div 
-                className="text-center quran-text text-3xl sm:text-4xl my-10 tracking-wide font-normal select-none"
+                className="text-center quran-text text-2xl sm:text-4xl my-6 sm:my-10 tracking-wide font-normal select-none"
                 style={{
                   textShadow: '0 1px 2px rgba(0,0,0,0.05)',
                   fontFeatureSettings: '"ccmp" 1, "locl" 1, "rlig" 1, "calt" 1',
@@ -678,7 +829,7 @@ export const QuranSection: React.FC = () => {
                   return (
                     <div 
                       key={v.id} 
-                      className={`group py-6 px-4 transition-all duration-200 flex flex-col gap-4 relative rounded-2xl ${
+                      className={`group py-5 px-2 sm:py-6 sm:px-4 transition-all duration-200 flex flex-col gap-4 relative rounded-2xl ${
                         isSelectedForTafsir 
                           ? 'bg-primary/5' 
                           : isPlaying
@@ -693,15 +844,15 @@ export const QuranSection: React.FC = () => {
                       onClick={() => setActiveVerseNumber(activeVerseNumber === v.verseNumber ? null : v.verseNumber)}
                     >
                       {/* Verse Text Header (Control row & Arabic text) */}
-                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4" id={`verse-top-row-${v.verseNumber}`}>
+                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-1 md:gap-4" id={`verse-top-row-${v.verseNumber}`}>
                         
                         {/* Left: Interactive action buttons for this verse - subtle, lower visual weight */}
                         {/* Fades and slides up 6px (translate-y-1.5 -> 0) on hover or active */}
                         <div 
                           className={`flex items-center gap-1.5 transition-all duration-200 ease-out ${
                             isHovered || isActive || isPlaying || isSelectedForTafsir
-                              ? 'opacity-100 translate-y-0 pointer-events-auto' 
-                              : 'md:opacity-0 md:translate-y-1.5 md:pointer-events-none'
+                              ? 'max-h-14 opacity-100 translate-y-0 pointer-events-auto' 
+                              : 'max-h-0 overflow-hidden opacity-0 pointer-events-none md:max-h-none md:overflow-visible md:translate-y-1.5'
                           }`}
                           id={`verse-actions-${v.verseNumber}`}
                           onClick={(e) => e.stopPropagation()} // Prevent card toggle on action click
@@ -742,6 +893,20 @@ export const QuranSection: React.FC = () => {
                             <span className="text-[10px] font-bold arabic-text">{isAr ? 'التفسير' : 'View Tafsir'}</span>
                           </button>
 
+                          {/* Bookmark this verse */}
+                          <button
+                            onClick={() => toggleBookmark(v)}
+                            className={`p-2 rounded-full border transition-colors cursor-pointer ${
+                              isBookmarked(v)
+                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-600'
+                                : 'bg-surface border-border-custom text-text-secondary hover:text-primary hover:bg-primary/5'
+                            }`}
+                            title={isBookmarked(v) ? 'إزالة العلامة' : 'إضافة علامة'}
+                            id={`btn-bookmark-${v.verseNumber}`}
+                          >
+                            <Bookmark className={`h-3.5 w-3.5 ${isBookmarked(v) ? 'fill-amber-500' : ''}`} />
+                          </button>
+
                           {/* Mark reading progress to this verse */}
                           <button
                             onClick={() => handleSaveProgress(v.verseNumber)}
@@ -749,7 +914,7 @@ export const QuranSection: React.FC = () => {
                             title="حفظ موضع القراءة هنا"
                             id={`btn-save-progress-here-${v.verseNumber}`}
                           >
-                            <BookMarked className="h-3.5 w-3.5" />
+                            <MapPin className="h-3.5 w-3.5" />
                           </button>
 
                           {/* Copy Button */}
@@ -777,12 +942,13 @@ export const QuranSection: React.FC = () => {
                             dir="rtl"
                             lang="ar"
                             style={{ 
-                              fontSize: `${fontSizePercent * 0.18 + 18}px`,
+                              fontSize: `${quranFontPx}px`,
                               color: quranTextColor,
                             }}
                           >
                             {v.textUthmani}
                             <VerseMarker number={v.verseNumber} />
+                            {isBookmarked(v) && <Bookmark className="inline h-3.5 w-3.5 mx-1 align-middle text-amber-500 fill-amber-500" aria-label="علامة" />}
                           </p>
                         </div>
 
@@ -830,26 +996,40 @@ export const QuranSection: React.FC = () => {
               /* 2. Mushaf Mode - continuous flowing prose paragraphs */
               <div className="w-full flex flex-col items-center gap-6" id="mushaf-verses-continuous-container">
                 <div 
-                  className="w-full max-w-[950px] mx-auto text-right quran-text select-text leading-[2.6] sm:leading-[2.8]"
+                  className="w-full max-w-[950px] mx-auto text-right quran-text select-text leading-[2.3] sm:leading-[2.8]"
                   dir="rtl"
                   lang="ar"
                   style={{ 
-                    fontSize: `${fontSizePercent * 0.18 + 18}px`,
+                    fontSize: `${quranFontPx}px`,
                     textAlign: 'justify',
                     textJustify: 'inter-word',
                     color: quranTextColor,
                   }}
                   id="mushaf-verses-continuous"
                 >
-                  {verses.map((v) => {
+                  {verses.map((v, idx) => {
                     const isPlaying = playingAudio && playingAudio.id === `quran_v_${selectedSurahNum}_${v.verseNumber}`;
                     const isSelectedForTafsir = activeTafsirVerse?.verseNumber === v.verseNumber;
                     const isHovered = hoveredVerseNumber === v.verseNumber;
                     const isActive = activeVerseNumber === v.verseNumber;
+                    const prevPage = idx > 0 ? verses[idx - 1].pageNumber : undefined;
+                    const startsNewPage = !!v.pageNumber && !!prevPage && v.pageNumber !== prevPage;
 
                     return (
+                      <React.Fragment key={v.id}>
+                      {startsNewPage && (
+                        <span
+                          className="flex items-center gap-3 my-5 select-none font-sans text-[11px] font-bold text-text-secondary"
+                          style={{ fontFamily: 'inherit' }}
+                          aria-hidden="true"
+                          id={`page-divider-${v.pageNumber}`}
+                        >
+                          <span className="h-px flex-1 bg-current opacity-20" />
+                          <span className="arabic-text">{isAr ? `صفحة ${v.pageNumber}` : `Page ${v.pageNumber}`}</span>
+                          <span className="h-px flex-1 bg-current opacity-20" />
+                        </span>
+                      )}
                       <span 
-                        key={v.id}
                         className={`relative inline transition-all duration-200 rounded-xl cursor-pointer px-1.5 py-1 ${
                           isPlaying 
                             ? 'bg-primary/10 text-primary ring-1 ring-primary/20 shadow-sm' 
@@ -870,6 +1050,7 @@ export const QuranSection: React.FC = () => {
                       >
                         {v.textUthmani}
                         <VerseMarker number={v.verseNumber} />
+                        {isBookmarked(v) && <Bookmark className="inline h-3.5 w-3.5 mx-0.5 align-middle text-amber-500 fill-amber-500" aria-label="علامة" />}
                         
                         {/* Hover action popup for continuous mode */}
                         <span 
@@ -911,13 +1092,24 @@ export const QuranSection: React.FC = () => {
                             <span className="text-[9px] font-bold arabic-text hidden sm:inline-block">{isAr ? 'التفسير' : 'Tafsir'}</span>
                           </button>
 
+                          {/* Bookmark Button */}
+                          <button
+                            onClick={() => toggleBookmark(v)}
+                            className={`p-1.5 rounded-full hover:bg-primary/10 transition-colors cursor-pointer ${
+                              isBookmarked(v) ? 'text-amber-600' : 'text-text-secondary hover:text-primary'
+                            }`}
+                            title={isBookmarked(v) ? 'إزالة العلامة' : 'إضافة علامة'}
+                          >
+                            <Bookmark className={`h-3.5 w-3.5 ${isBookmarked(v) ? 'fill-amber-500' : ''}`} />
+                          </button>
+
                           {/* Save Progress Button */}
                           <button
                             onClick={() => handleSaveProgress(v.verseNumber)}
                             className="p-1.5 rounded-full text-text-secondary hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                             title="حفظ موضع القراءة"
                           >
-                            <BookMarked className="h-3.5 w-3.5" />
+                            <MapPin className="h-3.5 w-3.5" />
                           </button>
 
                           {/* Copy Button */}
@@ -936,6 +1128,7 @@ export const QuranSection: React.FC = () => {
                           </button>
                         </span>
                       </span>
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -1081,12 +1274,32 @@ export const QuranSection: React.FC = () => {
               <h3 className="arabic-text text-md font-extrabold text-text-primary">مصحف زاد المعرفة</h3>
             </div>
 
-            {/* Standard Surah index search */}
-            <div className="relative w-full" id="search-surah-wrapper">
+            {/* Sidebar tabs: index / verse search / bookmarks */}
+            <div className="flex gap-1 rounded-2xl border border-border-custom bg-surface-muted p-1" id="sidebar-tabs">
+              {([
+                ['index', 'الفهرس'],
+                ['verses', 'بحث في الآيات'],
+                ['bookmarks', `العلامات${bookmarks.length ? ` (${bookmarks.length})` : ''}`],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setSidebarTab(id)}
+                  className={`arabic-text flex-1 rounded-xl px-2 py-2 text-[11px] font-bold transition-all cursor-pointer ${
+                    sidebarTab === id ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                  id={`sidebar-tab-${id}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Search box (surah index or verse text) */}
+            <div className={`relative w-full ${sidebarTab === 'bookmarks' ? 'hidden' : ''}`} id="search-surah-wrapper">
               <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-text-secondary" />
               <input
                 type="text"
-                placeholder="ابحث عن سورة بالاسم أو رقمها..."
+                placeholder={sidebarTab === 'verses' ? 'ابحث في نص القرآن، أو اكتب 2:255...' : 'ابحث عن سورة بالاسم أو رقمها...'}
                 value={quranSearchQuery}
                 onChange={(e) => setQuranSearchQuery(e.target.value)}
                 className="arabic-text text-xs w-full rounded-full border border-border-custom bg-surface py-2.5 pr-10 pl-4 focus:outline-none focus:border-primary transition-colors text-right font-medium"
@@ -1095,8 +1308,100 @@ export const QuranSection: React.FC = () => {
             </div>
           </div>
 
+          {/* Verse text search results */}
+          {sidebarTab === 'verses' && (
+            <div className="flex flex-col gap-2 overflow-y-auto max-h-[500px] pr-1" id="sidebar-verse-results">
+              {verseRef && (
+                <button
+                  onClick={() => goToVerse(verseRef.surah, verseRef.verse)}
+                  className="w-full rounded-2xl border border-primary/30 bg-primary/5 p-3.5 text-right cursor-pointer active-press"
+                  id="verse-ref-jump"
+                >
+                  <span className="arabic-text text-sm font-black text-primary">
+                    اذهب إلى سورة {verseRef.name} – آية {verseRef.verse}
+                  </span>
+                </button>
+              )}
+              {!verseRef && quranSearchQuery.trim().length < 2 && (
+                <p className="arabic-text text-xs font-semibold text-text-secondary text-center py-6">
+                  اكتب كلمة أو جزءًا من آية للبحث في نص القرآن.
+                </p>
+              )}
+              {searchingVerses && (
+                <div className="flex justify-center py-6">
+                  <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-primary" />
+                </div>
+              )}
+              {searchFailed && (
+                <p className="arabic-text text-xs font-semibold text-red-500 text-center py-4">
+                  تعذّر البحث. تحقق من الاتصال بالإنترنت.
+                </p>
+              )}
+              {!searchingVerses && !searchFailed && !verseRef && quranSearchQuery.trim().length >= 2 && verseResults.length === 0 && (
+                <p className="arabic-text text-xs font-semibold text-text-secondary text-center py-6">لا توجد نتائج.</p>
+              )}
+              {verseResults.map((r) => {
+                const [sn, vn] = r.verseKey.split(':').map(Number);
+                const ch = chapters.find((x) => x.id === sn);
+                return (
+                  <button
+                    key={r.verseKey}
+                    onClick={() => goToVerse(sn, vn)}
+                    className="w-full rounded-2xl border border-border-custom/50 bg-surface p-3.5 text-right hover:border-primary/30 cursor-pointer active-press"
+                    id={`verse-result-${sn}-${vn}`}
+                  >
+                    <span className="arabic-text mb-1 block text-[11px] font-black text-primary">
+                      سورة {ch?.nameArabic ?? sn} – آية {vn}
+                    </span>
+                    <span className="quran-text block text-base leading-loose text-text-primary line-clamp-3" dir="rtl">
+                      {r.textUthmani.replace(/<[^>]+>/g, '')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Bookmarks list */}
+          {sidebarTab === 'bookmarks' && (
+            <div className="flex flex-col gap-2 overflow-y-auto max-h-[500px] pr-1" id="sidebar-bookmarks">
+              {bookmarks.length === 0 && (
+                <p className="arabic-text text-xs font-semibold text-text-secondary text-center py-8 leading-loose">
+                  لا توجد علامات بعد.<br />اضغط على أيقونة العلامة بجانب أي آية لحفظها هنا.
+                </p>
+              )}
+              {bookmarks.map((b) => {
+                const ch = chapters.find((x) => x.id === b.surahNumber);
+                return (
+                  <div
+                    key={`${b.surahNumber}:${b.verseNumber}`}
+                    className="flex items-start gap-2 rounded-2xl border border-border-custom/50 bg-surface p-3"
+                    id={`bookmark-${b.surahNumber}-${b.verseNumber}`}
+                  >
+                    <button
+                      onClick={() => removeBookmark(b)}
+                      className="mt-0.5 shrink-0 rounded-full p-1.5 text-text-secondary hover:text-red-500 hover:bg-surface-muted cursor-pointer"
+                      aria-label="حذف العلامة"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => goToVerse(b.surahNumber, b.verseNumber)}
+                      className="min-w-0 flex-1 text-right cursor-pointer"
+                    >
+                      <span className="arabic-text mb-1 block text-[11px] font-black text-primary">
+                        سورة {ch?.nameArabic ?? b.surahNumber} – آية {b.verseNumber}
+                      </span>
+                      <span className="quran-text block truncate text-base text-text-primary" dir="rtl">{b.text}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Sidebar scrollable container */}
-          <div className="flex flex-col gap-2 overflow-y-auto max-h-[500px] pr-1" id="sidebar-scrollable-content">
+          <div className={`flex flex-col gap-2 overflow-y-auto max-h-[500px] pr-1 ${sidebarTab === 'index' ? '' : 'hidden'}`} id="sidebar-scrollable-content">
             
             {/* 1. Surah index display (only in surah mode) */}
             {viewMode === 'surah' && (
@@ -1111,7 +1416,7 @@ export const QuranSection: React.FC = () => {
                     return (
                       <button
                         key={surah.id}
-                        onClick={() => setSelectedSurahNum(surah.id)}
+                        onClick={() => { setSelectedSurahNum(surah.id); closeSidebarOnMobile(); }}
                         className={`w-full p-3.5 rounded-2xl flex items-center justify-between transition-all border text-right cursor-pointer active-press ${
                           isActive 
                             ? 'bg-primary border-primary text-white shadow-md' 
@@ -1172,7 +1477,7 @@ export const QuranSection: React.FC = () => {
                       return (
                         <button
                           key={juz.juzNumber}
-                          onClick={() => setSelectedJuzNum(juz.juzNumber)}
+                          onClick={() => { setSelectedJuzNum(juz.juzNumber); closeSidebarOnMobile(); }}
                           className={`w-full p-3 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all border text-center cursor-pointer active-press ${
                             isActive 
                               ? 'bg-primary border-primary text-white shadow-md' 
@@ -1205,7 +1510,7 @@ export const QuranSection: React.FC = () => {
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         const p = parseInt(pageInput);
-                        if (p >= 1 && p <= TOTAL_PAGES) setSelectedPageNum(p);
+                        if (p >= 1 && p <= TOTAL_PAGES) { setSelectedPageNum(p); closeSidebarOnMobile(); }
                       }
                     }}
                     placeholder={isAr ? `رقم الصفحة (1-${TOTAL_PAGES})` : `Page number (1-${TOTAL_PAGES})`}
@@ -1215,7 +1520,7 @@ export const QuranSection: React.FC = () => {
                   <button
                     onClick={() => {
                       const p = parseInt(pageInput);
-                      if (p >= 1 && p <= TOTAL_PAGES) setSelectedPageNum(p);
+                      if (p >= 1 && p <= TOTAL_PAGES) { setSelectedPageNum(p); closeSidebarOnMobile(); }
                     }}
                     className="rounded-full bg-primary text-white px-5 py-2.5 text-xs font-bold hover:bg-primary-hover transition-colors cursor-pointer"
                     id="btn-go-page"
@@ -1258,7 +1563,7 @@ export const QuranSection: React.FC = () => {
       {showBackToTop && (
         <button
           onClick={scrollToTop}
-          className="fixed bottom-6 right-6 lg:bottom-10 lg:right-10 p-3 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover hover:scale-105 transition-all z-50 animate-fade-in flex items-center justify-center group"
+          className={`fixed ${playingAudio ? 'bottom-36' : 'bottom-20'} md:bottom-6 right-4 md:right-6 lg:bottom-10 lg:right-10 p-3 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover hover:scale-105 transition-all z-50 animate-fade-in flex items-center justify-center group`}
           title={isAr ? 'العودة للأعلى' : 'Back to top'}
           id="btn-back-to-top"
         >
