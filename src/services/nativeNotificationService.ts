@@ -7,10 +7,16 @@ import {
 import { DEFAULT_NOTIF_PREFS, zonedWallClockToDate, type PrayerTimesData } from './prayerTimesService';
 import type { UserSettings } from '../types';
 
-// A new channel id is used because Android 8+ locks a channel's sound once it
-// has been created; the previous `prayer_times` channel had no sound and could
-// not be updated in place.
-const ANDROID_CHANNEL_ID = 'prayer_times_adhan';
+// Android 8+ locks a channel's sound once it has been created, so a channel
+// that was first created without sound can never be fixed in place. Bump the
+// id (and add the old one to LEGACY_CHANNEL_IDS) whenever the sound must change.
+const ANDROID_CHANNEL_ID = 'prayer_times_adhan_v2';
+const LEGACY_CHANNEL_IDS = ['prayer_times', 'prayer_times_adhan'];
+// Reserved id for the settings "test notification"; outside the range used by
+// notificationId() (dayIndex * 100 + n, roughly 2e6) and within int32.
+const TEST_NOTIFICATION_ID = 2_000_000_000;
+/** How many days ahead prayer notifications are scheduled. */
+export const SCHEDULE_DAYS = 7;
 // Adhan audio shipped in android/app/src/main/res/raw. Capacitor strips the
 // extension; missing files fall back to the system notification sound.
 const ANDROID_CHANNEL_SOUND = 'makkah';
@@ -23,9 +29,11 @@ export const isNativePlatform = (): boolean => Capacitor.isNativePlatform();
 
 const cancelAllNative = async (): Promise<void> => {
   const { notifications } = await LocalNotifications.getPending();
-  if (notifications.length > 0) {
+  // Leave a pending test notification alone: it is not part of the schedule.
+  const prayer = notifications.filter((n) => n.id !== TEST_NOTIFICATION_ID);
+  if (prayer.length > 0) {
     await LocalNotifications.cancel({
-      notifications: notifications.map((n) => ({ id: n.id })),
+      notifications: prayer.map((n) => ({ id: n.id })),
     });
   }
 };
@@ -49,6 +57,13 @@ export const ensureNativeNotificationPermission = async (): Promise<boolean> => 
 
 const createPrayerChannel = async (): Promise<void> => {
   if (Capacitor.getPlatform() !== 'android') return;
+  for (const id of LEGACY_CHANNEL_IDS) {
+    try {
+      await LocalNotifications.deleteChannel({ id });
+    } catch {
+      // Channel may not exist; nothing to delete.
+    }
+  }
   await LocalNotifications.createChannel({
     id: ANDROID_CHANNEL_ID,
     name: 'Prayer Times',
@@ -66,10 +81,11 @@ export const cancelPrayerNotifications = async (): Promise<void> => {
 };
 
 export interface NativePrayerInput {
-  /** Today's timetable, as fetched for the location's timezone. */
-  today: PrayerTimesData;
-  /** Tomorrow's timetable — fetched separately so it does not drift. */
-  tomorrow: PrayerTimesData;
+  /**
+   * Timetables for consecutive days starting today, each fetched separately
+   * for its own date so times do not drift day to day.
+   */
+  days: PrayerTimesData[];
   prefs?: UserSettings['prayerNotificationPrefs'];
 }
 
@@ -78,8 +94,7 @@ const buildNotifications = (input: NativePrayerInput): LocalNotification[] => {
   const now = Date.now();
   const list: LocalNotification[] = [];
 
-  const days: Array<{ data: PrayerTimesData }> = [{ data: input.today }, { data: input.tomorrow }];
-  for (const { data } of days) {
+  for (const data of input.days) {
     for (const p of data.prayers) {
       if (!p.time || !p.time.includes(':')) continue;
       if (prefs[p.id] === false) continue;
@@ -123,4 +138,27 @@ export const reschedulePrayerNotifications = async (
     return;
   }
   await schedulePrayerNotifications(input);
+};
+
+/**
+ * Schedules a single notification one minute from now on the real adhan
+ * channel, so the sound/volume/silent-mode behaviour can be verified without
+ * waiting for a prayer. Returns false when notifications are not permitted.
+ */
+export const scheduleTestNotification = async (): Promise<boolean> => {
+  if (!isNativePlatform()) return false;
+  if (!(await ensureNativeNotificationPermission())) return false;
+  await createPrayerChannel();
+  await LocalNotifications.schedule({
+    notifications: [
+      {
+        id: TEST_NOTIFICATION_ID,
+        title: 'إشعار تجريبي',
+        body: 'إذا سمعت الأذان فالإعدادات سليمة',
+        schedule: { at: new Date(Date.now() + 60_000), allowWhileIdle: true },
+        channelId: ANDROID_CHANNEL_ID,
+      },
+    ],
+  });
+  return true;
 };
