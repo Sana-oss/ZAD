@@ -11,6 +11,7 @@ import {
 import {
   cancelPrayerNotifications,
   reschedulePrayerNotifications,
+  SCHEDULE_DAYS,
 } from '../services/nativeNotificationService';
 
 const service = new PrayerTimesService();
@@ -41,16 +42,21 @@ export const useNativePrayerNotifications = (): void => {
       try {
         const today = await service.getPrayerTimes(lat, lon, method);
         if (cancelled) return;
-        // Tomorrow's timetable is fetched separately: reusing today's times
-        // would drift by a minute or so every day.
-        const tomorrow = await service.getPrayerTimes(
-          lat,
-          lon,
-          method,
-          dateKeyInTimeZone(1, today.timezone),
-        );
-        if (cancelled) return;
-        await reschedulePrayerNotifications({ today, tomorrow, prefs });
+        // Each later day is fetched for its own date: reusing today's times
+        // would drift by a minute or so every day. A failed day is skipped so
+        // one bad response does not discard the rest of the week.
+        const days = [today];
+        for (let i = 1; i < SCHEDULE_DAYS; i++) {
+          try {
+            days.push(
+              await service.getPrayerTimes(lat, lon, method, dateKeyInTimeZone(i, today.timezone)),
+            );
+          } catch {
+            break;
+          }
+          if (cancelled) return;
+        }
+        await reschedulePrayerNotifications({ days, prefs });
       } catch {
         // Fetch failure: the PrayerTimesCard surfaces it; keep any prior
         // schedule intact rather than wiping pending notifications.

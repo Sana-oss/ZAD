@@ -1,13 +1,25 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../context/AppContext';
 import { ensureNotificationPermission } from '../services/notify';
-import { ensureNativeNotificationPermission } from '../services/nativeNotificationService';
+import {
+  ensureNativeNotificationPermission,
+  scheduleTestNotification,
+} from '../services/nativeNotificationService';
 import { GetZadSection } from './GetZadSection';
 import { Sun, Moon, Bell, Sparkles } from 'lucide-react';
 
 export const SettingsSection: React.FC = () => {
   const { settings, updateSettings } = useApp();
+  const [testStatus, setTestStatus] = useState<'idle' | 'scheduled' | 'denied' | 'error'>('idle');
+
+  const handleTestNotification = async () => {
+    try {
+      setTestStatus((await scheduleTestNotification()) ? 'scheduled' : 'denied');
+    } catch {
+      setTestStatus('error');
+    }
+  };
 
   return (
     <div className="mx-auto max-w-2xl px-4 sm:px-6 py-6 sm:py-8" id="settings-section">
@@ -152,6 +164,34 @@ export const SettingsSection: React.FC = () => {
                 <span className="arabic-text text-[10px] font-semibold text-text-secondary mt-0.5 block">إشعار وتذكير عند دخول وقت كل صلاة</span>
               </div>
             </div>
+
+            {/* Test notification (native only: uses the real adhan channel) */}
+            {Capacitor.isNativePlatform() && (
+              <div className="p-3 rounded-2xl bg-surface-muted/10 border border-border-custom/30" id="notif-row-test">
+                <div className="flex items-center justify-between">
+                  <button
+                    onClick={handleTestNotification}
+                    className="arabic-text rounded-full bg-primary px-4 py-2 text-xs font-bold text-white active-press"
+                    id="btn-test-notification"
+                  >
+                    إرسال
+                  </button>
+                  <div className="text-right" id="notif-texts-test">
+                    <span className="arabic-text font-bold text-sm block text-text-primary">إشعار تجريبي</span>
+                    <span className="arabic-text text-[10px] font-semibold text-text-secondary mt-0.5 block">
+                      يصل بعد دقيقة بنفس قناة وصوت الأذان
+                    </span>
+                  </div>
+                </div>
+                {testStatus !== 'idle' && (
+                  <p className="arabic-text text-[11px] font-semibold text-text-secondary mt-2" id="test-notif-status">
+                    {testStatus === 'scheduled' && 'تمت الجدولة، سيصلك الإشعار بعد دقيقة. يمكنك إغلاق الشاشة أو الخروج من التطبيق.'}
+                    {testStatus === 'denied' && 'إذن الإشعارات غير ممنوح. فعّله من إعدادات الهاتف.'}
+                    {testStatus === 'error' && 'تعذّرت جدولة الإشعار التجريبي.'}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Adhkar alerts */}
             <div className="flex items-center justify-between p-3 rounded-2xl bg-surface-muted/10 border border-border-custom/30" id="notif-row-adhkar">
