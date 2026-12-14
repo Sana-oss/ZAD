@@ -24,13 +24,13 @@
  */
 
 /** Human-readable app version shown in the download UI. */
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.3';
 
 /**
  * ⚠️ CONFIGURABLE CONSTANT — update after publishing the GitHub Release.
  *
- * This URL only becomes live once the GitHub Release with tag "v1.0.0"
- * exists AND the asset "ZAD-v1.0.0.apk" has been uploaded to it.
+ * This URL only becomes live once the GitHub Release with tag "v1.0.3"
+ * exists AND the asset "ZAD-v1.0.3.apk" has been uploaded to it.
  * Until then, the download button will return a 404.
  *
  * 👉 After you publish the release, verify this URL (it should download
@@ -38,7 +38,7 @@ export const APP_VERSION = '1.0.0';
  *    change ONLY this constant.
  */
 export const ANDROID_APK_URL =
-  'https://github.com/sana-oss/ZAD/releases/download/v1.0.0/ZAD-v1.0.0.apk';
+  'https://github.com/sana-oss/ZAD/releases/download/v1.0.3/ZAD-v1.0.3.apk';
 
 /** Official production web/PWA URL (GitHub Pages). */
 export const WEB_APP_URL = 'https://sana-oss.github.io/ZAD/';
