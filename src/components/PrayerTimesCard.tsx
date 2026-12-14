@@ -100,14 +100,16 @@ export const PrayerTimesCard: React.FC = () => {
 
   // Explicit, user-gesture geolocation request.
   const useMyLocation = useCallback(async () => {
-    setState((prev) => ({ ...prev, locationStatus: 'loading' }));
+    setState((prev) => ({ ...prev, locationStatus: 'loading', loading: true }));
     try {
       const geo = await service.getLocation();
-      const city = await service.reverseGeocode(geo.latitude, geo.longitude);
+      // Update coordinates before the optional reverse-geocoding request. This
+      // prevents a slow/blocked place-name API from leaving the location action
+      // stuck in the loading state.
       setState((prev) => ({
         ...prev,
         coords: { latitude: geo.latitude, longitude: geo.longitude },
-        cityName: city,
+        cityName: prev.cityName || 'موقعك الحالي',
         locationStatus: 'success',
         loading: false,
         reloadKey: prev.reloadKey + 1,
@@ -116,9 +118,20 @@ export const PrayerTimesCard: React.FC = () => {
         prayerLocation: {
           latitude: geo.latitude,
           longitude: geo.longitude,
-          cityName: city,
         },
       });
+
+      const city = await service.reverseGeocode(geo.latitude, geo.longitude);
+      if (city) {
+        setState((prev) => ({ ...prev, cityName: city }));
+        updateSettings({
+          prayerLocation: {
+            latitude: geo.latitude,
+            longitude: geo.longitude,
+            cityName: city,
+          },
+        });
+      }
     } catch (err) {
       const isPermDenied = LocationError.isPermissionDenied(err);
       setState((prev) => ({
@@ -286,17 +299,19 @@ export const PrayerTimesCard: React.FC = () => {
       )}
 
       {/* Manual location grant — mobile requires a user gesture for the permission prompt */}
-      {state.locationStatus !== 'success' && (
-        <button
-          id="btn-use-my-location"
-          onClick={useMyLocation}
-          disabled={state.locationStatus === 'loading'}
-          className="flex items-center justify-center gap-2 w-full rounded-xl bg-primary/15 border border-primary/30 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/25 transition-colors disabled:opacity-60"
-        >
-          <MapPin className="w-4 h-4" />
-          {state.locationStatus === 'loading' ? 'جارٍ تحديد الموقع...' : 'تحديد موقعي الحالي'}
-        </button>
-      )}
+      <button
+        id="btn-use-my-location"
+        onClick={useMyLocation}
+        disabled={state.locationStatus === 'loading'}
+        className="flex items-center justify-center gap-2 w-full rounded-xl bg-primary/15 border border-primary/30 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/25 transition-colors disabled:opacity-60"
+      >
+        <MapPin className="w-4 h-4" />
+        {state.locationStatus === 'loading'
+          ? 'جارٍ تحديد الموقع...'
+          : state.locationStatus === 'success'
+            ? 'تحديث موقعي الحالي'
+            : 'تحديد موقعي الحالي'}
+      </button>
 
       {/* Countdown banner */}
       {nextPrayer && state.prayerTimes && (

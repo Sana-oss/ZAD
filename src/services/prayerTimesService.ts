@@ -420,9 +420,14 @@ export class GeolocationService {
   }
 
   async reverseGeocode(latitude: number, longitude: number): Promise<string> {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 5000);
     try {
       const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=ar`;
-      const res = await fetch(url);
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
       if (!res.ok) return '';
       const json = await res.json();
       const a = json.address || {};
@@ -431,6 +436,8 @@ export class GeolocationService {
       );
     } catch {
       return '';
+    } finally {
+      window.clearTimeout(timeout);
     }
   }
 }
@@ -450,7 +457,15 @@ export class LocationError extends Error {
   }
 
   static isPermissionDenied(err: unknown): boolean {
-    return err instanceof LocationError && err.code === 1;
+    if (err instanceof LocationError) return err.code === 1;
+    if (typeof err === 'object' && err !== null) {
+      const candidate = err as { code?: unknown; message?: unknown };
+      if (candidate.code === 1 || candidate.code === '1') return true;
+      if (typeof candidate.message === 'string') {
+        return /permission|denied|إذن|رفض/i.test(candidate.message);
+      }
+    }
+    return false;
   }
 }
 
