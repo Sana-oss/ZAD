@@ -32,6 +32,7 @@ interface PrayerCardState {
   coords: LocationCoords | null;
   cityName: string;
   locationStatus: LocationStatus;
+  locationErrorMessage: string | null;
   prayerTimes: PrayerTimesData | null;
   loading: boolean;
   error: string | null;
@@ -45,7 +46,14 @@ const LOCATION_STATUS_MESSAGE: Record<LocationStatus, string | null> = {
   'permission-denied': Capacitor.isNativePlatform()
     ? 'تعذر الوصول إلى موقعك بسبب رفض الإذن. مكّن الموقع من إعدادات أندرويد: الإعدادات ← التطبيقات ← ZAD ← الأذونات ← الموقع.'
     : 'تعذر الوصول إلى موقعك بسبب رفض الإذن. يمكنك تحديث الإذن من إعدادات المتصفح.',
-  error: 'تعذر تحديد موقعك. تم استخدام موقع افتراضي (الرياض).',
+  error: 'تعذر تحديد موقعك. تحقق من تشغيل خدمة الموقع (GPS) ثم أعد المحاولة.',
+};
+
+/** Human-readable (Arabic) explanation for each concrete location failure. */
+const LOCATION_FAILURE_MESSAGE: Record<string, string> = {
+  'services-disabled': 'خدمة الموقع (GPS) مغلقة على هاتفك. فعّلها من الإعدادات أو من شريط الإشعارات ثم أعد المحاولة.',
+  timeout: 'انتهت مهلة تحديد الموقع. اخرج إلى مكان مفتوح أو فعّل الدقة العالية للموقع ثم أعد المحاولة.',
+  unavailable: 'تعذر الحصول على إحداثيات الموقع من الهاتف. تأكد من تشغيل الموقع وأذن «الموقع الدقيق» للتطبيق ثم أعد المحاولة.',
 };
 
 export const PrayerTimesCard: React.FC = () => {
@@ -56,6 +64,7 @@ export const PrayerTimesCard: React.FC = () => {
     coords: null,
     cityName: settings.prayerLocation?.cityName || '',
     locationStatus: 'idle',
+    locationErrorMessage: null,
     prayerTimes: null,
     loading: true,
     error: null,
@@ -100,7 +109,7 @@ export const PrayerTimesCard: React.FC = () => {
 
   // Explicit, user-gesture geolocation request.
   const useMyLocation = useCallback(async () => {
-    setState((prev) => ({ ...prev, locationStatus: 'loading', loading: true }));
+    setState((prev) => ({ ...prev, locationStatus: 'loading', locationErrorMessage: null, loading: true }));
     try {
       const geo = await service.getLocation();
       // Update coordinates before the optional reverse-geocoding request. This
@@ -134,13 +143,16 @@ export const PrayerTimesCard: React.FC = () => {
       }
     } catch (err) {
       const isPermDenied = LocationError.isPermissionDenied(err);
+      const failure = err instanceof LocationError ? err : LocationError.fromNative(err);
+      const detail = !isPermDenied
+        ? `${LOCATION_FAILURE_MESSAGE[failure.reason] ?? ''} (${failure.message})`.trim()
+        : null;
       setState((prev) => ({
         ...prev,
-        // On permission denial, do NOT silently pretend Riyadh is the user's location.
-        // Keep the previous (saved/default) coordinates and surface a permission-denied message.
-        coords: isPermDenied ? prev.coords : DEFAULT_LOCATION,
-        cityName: isPermDenied ? prev.cityName : DEFAULT_LOCATION.cityName || prev.cityName,
+        // Never overwrite a saved/previous location with the default city on failure:
+        // keep the previous coordinates and just surface the reason.
         locationStatus: isPermDenied ? 'permission-denied' : 'error',
+        locationErrorMessage: detail,
         loading: false,
       }));
     }
@@ -244,7 +256,9 @@ export const PrayerTimesCard: React.FC = () => {
     return `${clock.time}:${String(currentTime.getSeconds()).padStart(2, '0')} ${clock.suffix === 'PM' ? 'م' : 'ص'}`;
   }, [currentTime]);
 
-  const locationStatusMessage = LOCATION_STATUS_MESSAGE[state.locationStatus];
+  const locationStatusMessage =
+    (state.locationStatus === 'error' ? state.locationErrorMessage : null) ??
+    LOCATION_STATUS_MESSAGE[state.locationStatus];
 
   return (
     <div id="prayer-qibla-section" className="flex flex-col gap-6 w-full max-w-xl mx-auto">
