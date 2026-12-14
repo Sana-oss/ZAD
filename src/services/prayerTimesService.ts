@@ -387,14 +387,30 @@ export class GeolocationService {
     if (state !== 'granted') {
       throw new LocationError(1, 'Location permission denied');
     }
-    const pos = await Geolocation.getCurrentPosition({
-      enableHighAccuracy: false,
-      timeout: 15000,
-    });
-    return {
-      latitude: pos.coords.latitude,
-      longitude: pos.coords.longitude,
-    };
+    // Attempt 1: fast, low-power fix (accepts a recent cached position).
+    // Attempt 2: high-accuracy GPS with a longer timeout (indoors / cold start).
+    // Location services being switched off is not retryable, so fail at once.
+    let lastError: unknown;
+    const attempts = [
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 },
+    ];
+    for (const options of attempts) {
+      try {
+        const pos = await Geolocation.getCurrentPosition(options);
+        return {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        };
+      } catch (err) {
+        lastError = err;
+        const classified = LocationError.fromNative(err);
+        if (classified.reason === 'services-disabled' || classified.code === 1) {
+          throw classified;
+        }
+      }
+    }
+    throw LocationError.fromNative(lastError);
   }
 
   private getCurrentPositionWeb(): Promise<LocationCoords> {
@@ -447,13 +463,38 @@ export class GeolocationService {
  * from generic/unavailable errors via a stable `code` (mirrors the
  * GeolocationPositionError codes).
  */
+export type LocationFailureReason = 'services-disabled' | 'timeout' | 'unavailable' | 'permission';
+
 export class LocationError extends Error {
   readonly code: number;
+  readonly reason: LocationFailureReason;
 
-  constructor(code: number, message?: string) {
+  constructor(code: number, message?: string, reason?: LocationFailureReason) {
     super(message || `Geolocation error (code ${code})`);
     this.name = 'LocationError';
     this.code = code;
+    this.reason =
+      reason ?? (code === 1 ? 'permission' : code === 3 ? 'timeout' : 'unavailable');
+  }
+
+  /** Convert whatever the native Capacitor plugin threw into a typed LocationError. */
+  static fromNative(err: unknown): LocationError {
+    if (err instanceof LocationError) return err;
+    const raw =
+      typeof err === 'object' && err !== null
+        ? (err as { message?: unknown; code?: unknown })
+        : {};
+    const message = typeof raw.message === 'string' && raw.message ? raw.message : String(err);
+    if (/not enabled|disabled|turned off|location services/i.test(message)) {
+      return new LocationError(2, message, 'services-disabled');
+    }
+    if (/timeout|timed out/i.test(message)) {
+      return new LocationError(3, message, 'timeout');
+    }
+    if (LocationError.isPermissionDenied(err)) {
+      return new LocationError(1, message, 'permission');
+    }
+    return new LocationError(2, message, 'unavailable');
   }
 
   static isPermissionDenied(err: unknown): boolean {
