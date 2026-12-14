@@ -421,7 +421,7 @@ export const QuranSection: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-8" id="quran-root">
+    <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-8 overflow-x-clip" id="quran-root">
       
       {/* Reading Progress Track (Fixed at top) */}
       <div 
@@ -715,15 +715,15 @@ export const QuranSection: React.FC = () => {
                       onClick={() => setActiveVerseNumber(activeVerseNumber === v.verseNumber ? null : v.verseNumber)}
                     >
                       {/* Verse Text Header (Control row & Arabic text) */}
-                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4" id={`verse-top-row-${v.verseNumber}`}>
+                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-1 md:gap-4" id={`verse-top-row-${v.verseNumber}`}>
                         
                         {/* Left: Interactive action buttons for this verse - subtle, lower visual weight */}
                         {/* Fades and slides up 6px (translate-y-1.5 -> 0) on hover or active */}
                         <div 
                           className={`flex items-center gap-1.5 transition-all duration-200 ease-out ${
                             isHovered || isActive || isPlaying || isSelectedForTafsir
-                              ? 'opacity-100 translate-y-0 pointer-events-auto' 
-                              : 'md:opacity-0 md:translate-y-1.5 md:pointer-events-none'
+                              ? 'max-h-14 opacity-100 translate-y-0 pointer-events-auto' 
+                              : 'max-h-0 overflow-hidden opacity-0 pointer-events-none md:max-h-none md:overflow-visible md:translate-y-1.5'
                           }`}
                           id={`verse-actions-${v.verseNumber}`}
                           onClick={(e) => e.stopPropagation()} // Prevent card toggle on action click
@@ -863,15 +863,29 @@ export const QuranSection: React.FC = () => {
                   }}
                   id="mushaf-verses-continuous"
                 >
-                  {verses.map((v) => {
+                  {verses.map((v, idx) => {
                     const isPlaying = playingAudio && playingAudio.id === `quran_v_${selectedSurahNum}_${v.verseNumber}`;
                     const isSelectedForTafsir = activeTafsirVerse?.verseNumber === v.verseNumber;
                     const isHovered = hoveredVerseNumber === v.verseNumber;
                     const isActive = activeVerseNumber === v.verseNumber;
+                    const prevPage = idx > 0 ? verses[idx - 1].pageNumber : undefined;
+                    const startsNewPage = !!v.pageNumber && !!prevPage && v.pageNumber !== prevPage;
 
                     return (
+                      <React.Fragment key={v.id}>
+                      {startsNewPage && (
+                        <span
+                          className="flex items-center gap-3 my-5 select-none font-sans text-[11px] font-bold text-text-secondary"
+                          style={{ fontFamily: 'inherit' }}
+                          aria-hidden="true"
+                          id={`page-divider-${v.pageNumber}`}
+                        >
+                          <span className="h-px flex-1 bg-current opacity-20" />
+                          <span className="arabic-text">{isAr ? `صفحة ${v.pageNumber}` : `Page ${v.pageNumber}`}</span>
+                          <span className="h-px flex-1 bg-current opacity-20" />
+                        </span>
+                      )}
                       <span 
-                        key={v.id}
                         className={`relative inline transition-all duration-200 rounded-xl cursor-pointer px-1.5 py-1 ${
                           isPlaying 
                             ? 'bg-primary/10 text-primary ring-1 ring-primary/20 shadow-sm' 
@@ -958,6 +972,7 @@ export const QuranSection: React.FC = () => {
                           </button>
                         </span>
                       </span>
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -1280,7 +1295,7 @@ export const QuranSection: React.FC = () => {
       {showBackToTop && (
         <button
           onClick={scrollToTop}
-          className="fixed bottom-6 right-6 lg:bottom-10 lg:right-10 p-3 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover hover:scale-105 transition-all z-50 animate-fade-in flex items-center justify-center group"
+          className={`fixed ${playingAudio ? 'bottom-36' : 'bottom-20'} md:bottom-6 right-4 md:right-6 lg:bottom-10 lg:right-10 p-3 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover hover:scale-105 transition-all z-50 animate-fade-in flex items-center justify-center group`}
           title={isAr ? 'العودة للأعلى' : 'Back to top'}
           id="btn-back-to-top"
         >

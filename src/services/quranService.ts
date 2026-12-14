@@ -192,7 +192,7 @@ export class QuranComProvider implements IQuranProvider {
   }
 
   async getVerses(chapterId: number, translationId = 131): Promise<QuranVerse[]> {
-    const cacheKey = `verses_${chapterId}_trans_${translationId}`;
+    const cacheKey = `verses_v2_${chapterId}_trans_${translationId}`;
     const cached = QuranCache.get<QuranVerse[]>(cacheKey);
     if (cached) return cached;
 
@@ -228,6 +228,8 @@ export class QuranComProvider implements IQuranProvider {
           textUthmani: cleanText,
           translationText: v.translations?.[0]?.text || '',
           audioUrl: everyAyahVerseUrl(chapterId, v.verse_number),
+          pageNumber: v.page_number,
+          juzNumber: v.juz_number,
         };
       });
 

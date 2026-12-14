@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { Play, Pause, Square, X, Volume2, ChevronUp, ChevronDown, Repeat, Sparkles, Activity } from 'lucide-react';
+import { Play, Pause, Square, X, Volume2, ChevronUp, ChevronDown, Repeat, Sparkles, Activity, SkipBack, SkipForward } from 'lucide-react';
 import { everyAyahVerseUrl, type QuranReciter } from '../services/quranAudio';
 
 export const AudioPlayer: React.FC = () => {
@@ -27,6 +27,23 @@ export const AudioPlayer: React.FC = () => {
   const [repeatProgress, setRepeatProgress] = useState(1);
   const [maxRepeats, setMaxRepeats] = useState(1);
   const [isMinimized, setIsMinimized] = useState(false);
+
+  // On phones start compact so the player does not cover the text being read.
+  const hadAudioRef = useRef(false);
+  useEffect(() => {
+    const has = !!playingAudio;
+    if (has && !hadAudioRef.current && window.innerWidth < 768) setIsMinimized(true);
+    hadAudioRef.current = has;
+  }, [playingAudio]);
+
+  const skipInQueue = (delta: number) => {
+    if (!audioQueue) return;
+    const next = audioQueueIndex + delta;
+    if (next < 0 || next >= audioQueue.length) return;
+    setAudioQueueIndex(next);
+    setPlayingAudio(audioQueue[next]);
+  };
+  const hasQueue = !!audioQueue && audioQueue.length > 1;
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -361,7 +378,7 @@ export const AudioPlayer: React.FC = () => {
             </button>
 
             <div className="flex items-center gap-2" id="player-min-meta">
-              <span className="arabic-text text-xs font-bold text-text-primary text-right truncate max-w-[150px]">
+              <span className="arabic-text text-xs font-bold text-text-primary text-right truncate max-w-[110px] sm:max-w-[150px]">
                 {playingAudio.text}
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/5 text-primary">
@@ -369,13 +386,37 @@ export const AudioPlayer: React.FC = () => {
               </div>
             </div>
 
-            <button
-              onClick={handlePlayPause}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white hover:bg-primary-hover active-press shadow-sm"
-              id="btn-play-pause-min"
-            >
-              {audioPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-white" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              {hasQueue && (
+                <button
+                  onClick={() => skipInQueue(1)}
+                  disabled={!audioQueue || audioQueueIndex >= audioQueue.length - 1}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-text-secondary hover:text-primary disabled:opacity-30"
+                  aria-label={isAr ? 'الآية التالية' : 'Next verse'}
+                  id="btn-player-next-min"
+                >
+                  <SkipForward className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                onClick={handlePlayPause}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white hover:bg-primary-hover active-press shadow-sm"
+                id="btn-play-pause-min"
+              >
+                {audioPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-white" />}
+              </button>
+              {hasQueue && (
+                <button
+                  onClick={() => skipInQueue(-1)}
+                  disabled={audioQueueIndex <= 0}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-text-secondary hover:text-primary disabled:opacity-30"
+                  aria-label={isAr ? 'الآية السابقة' : 'Previous verse'}
+                  id="btn-player-prev-min"
+                >
+                  <SkipBack className="h-4 w-4" />
+                </button>
+              )}
+            </div>
 
             <button 
               onClick={() => setIsMinimized(false)}
