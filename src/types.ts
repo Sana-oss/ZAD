@@ -137,6 +137,9 @@ export interface UserSettings {
   } | null;
   quranViewMode: 'surah' | 'juz' | 'page';
   quranTheme?: 'white' | 'cream';
+  quranFontPercent?: number;
+  quranReadingMode?: 'verse' | 'continuous';
+  quranShowTranslation?: boolean;
   adhkarStreak: {
     count: number;
     lastCompletedDate: string; // YYYY-MM-DD
