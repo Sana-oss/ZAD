@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { 
   Search, 
@@ -599,14 +600,14 @@ export const QuranSection: React.FC = () => {
 
           {/* Reading settings bottom sheet */}
           {showSettingsSheet && (
-            <>
+createPortal(<>
               <div
                 className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-xs animate-fade-in"
                 onClick={() => setShowSettingsSheet(false)}
                 id="reading-settings-backdrop"
               />
               <div
-                className="fixed inset-x-0 bottom-0 z-[80] mx-auto w-full max-w-md rounded-t-3xl border border-border-custom bg-surface p-5 pb-[calc(2rem+var(--zad-inset-bottom))] shadow-2xl max-h-[85vh] overflow-y-auto"
+                className="fixed inset-x-0 bottom-0 z-[80] mx-auto w-full max-w-md box-border rounded-t-3xl border border-border-custom bg-surface p-5 pb-[calc(2rem+var(--zad-inset-bottom))] shadow-2xl max-h-[85vh] overflow-y-auto"
                 role="dialog"
                 aria-label={isAr ? 'إعدادات القراءة' : 'Reading settings'}
                 id="reading-settings-sheet"
@@ -750,7 +751,7 @@ export const QuranSection: React.FC = () => {
                   <span className="arabic-text">{isSavedProgress ? 'تم حفظ التقدم!' : 'حفظ موضع القراءة'}</span>
                 </button>
               </div>
-            </>
+</>, document.body)
           )}
 
           {/* Reading panel */}
