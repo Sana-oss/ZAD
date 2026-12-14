@@ -54,7 +54,7 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between pb-16 md:pb-0 transition-colors duration-200" id="app-shell">
+    <div className="min-h-screen flex flex-col justify-between pb-[calc(4rem+var(--zad-inset-bottom))] md:pb-0 transition-colors duration-200" id="app-shell">
       <div>
         <Navigation />
         <main className="flex-grow" id="main-content">

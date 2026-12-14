@@ -1,6 +1,15 @@
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Tajawal:wght@300;400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 
+/* System-bar insets. The Android shell overrides these inline on <html>;
+   in a browser they come from env(). */
+:root {
+  --zad-inset-top: env(safe-area-inset-top, 0px);
+  --zad-inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pt-safe { padding-top: var(--zad-inset-top); }
+.pb-safe { padding-bottom: var(--zad-inset-bottom); }
+
 @font-face {
   font-family: "KFGQPC Uthman Taha Naskh";
   src:

@@ -27,7 +27,7 @@ export const Navigation: React.FC = () => {
   return (
     <>
       {/* Desktop Header */}
-      <header className="sticky top-0 z-40 w-full border-b border-border-custom bg-surface/95 backdrop-blur-md transition-colors duration-200" id="desktop-header">
+      <header className="sticky top-0 z-40 w-full pt-safe border-b border-border-custom bg-surface/95 backdrop-blur-md transition-colors duration-200" id="desktop-header">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           
           {/* Left Actions (Profile & Quick Search & Dark Mode) */}
@@ -105,7 +105,7 @@ export const Navigation: React.FC = () => {
       </header>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 z-40 md:hidden flex h-16 w-full border-t border-border-custom bg-surface/95 backdrop-blur-md pb-safe" id="mobile-bottom-nav">
+      <nav className="fixed bottom-0 left-0 z-40 md:hidden flex h-[calc(4rem+var(--zad-inset-bottom))] w-full border-t border-border-custom bg-surface/95 backdrop-blur-md pb-safe" id="mobile-bottom-nav">
         <div className="flex w-full items-center justify-around px-2">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;

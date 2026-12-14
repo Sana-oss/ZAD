@@ -580,7 +580,7 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 animate-fade-in-up" role="status">
+        <div className="fixed bottom-[calc(6rem+var(--zad-inset-bottom))] left-1/2 -translate-x-1/2 z-50 animate-fade-in-up" role="status">
           <div className="rounded-2xl bg-text-primary text-[var(--background)] px-5 py-3 shadow-2xl">
             <p className="arabic-text text-sm font-semibold whitespace-nowrap">{toast}</p>
           </div>
