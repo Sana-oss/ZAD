@@ -89,6 +89,18 @@ export const QuranSection: React.FC = () => {
     (settings.quranTheme as 'white' | 'cream') || 'white'
   );
   const [fontSizePercent, setFontSizePercent] = useState<number>(100);
+  // Phones get a smaller base size and tighter paddings so a line holds more
+  // than two or three words.
+  const [isNarrow, setIsNarrow] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const quranFontPx = isNarrow ? fontSizePercent * 0.08 + 16 : fontSizePercent * 0.18 + 18;
   const [isSavedProgress, setIsSavedProgress] = useState(false);
   const [showSidebar, setShowSidebar] = useState(true);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -379,7 +391,7 @@ export const QuranSection: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8" id="quran-root">
+    <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-8" id="quran-root">
       
       {/* Reading Progress Track (Fixed at top) */}
       <div 
@@ -400,7 +412,7 @@ export const QuranSection: React.FC = () => {
         <div className={`flex flex-col gap-5 order-2 lg:order-1 w-full transition-all duration-300 ${showSidebar ? 'lg:col-span-8' : 'lg:col-span-12'}`} id="quran-reading-pane">
           
           {/* Header toolbar */}
-          <div className="flex flex-col gap-3 p-4 rounded-3xl border border-border-custom bg-surface shadow-sm" id="reading-toolbar">
+          <div className="flex flex-col gap-4 p-4 rounded-3xl border border-border-custom bg-surface shadow-sm" id="reading-toolbar">
             
             {/* Row 1: Primary Actions */}
             <div className="flex flex-wrap items-center justify-between gap-2 w-full" id="toolbar-actions-row">
@@ -468,7 +480,7 @@ export const QuranSection: React.FC = () => {
             </div>
 
             {/* Row 2: Display & Navigation Preferences */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 sm:border-t sm:border-border-custom/40 w-full" id="toolbar-display-row">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-3 pt-4 border-t border-border-custom/40 w-full" id="toolbar-display-row">
 
             {/* View Mode Toggle: Surah / Juz / Page */}
             <div className="flex rounded-full border border-border-custom p-0.5 bg-surface-muted" id="view-mode-toggle">
@@ -511,7 +523,7 @@ export const QuranSection: React.FC = () => {
             </div>
 
             {/* Reading Mode Toggle */}
-            <div className="flex rounded-full border border-border-custom p-0.5 bg-surface-muted mx-1" id="reading-mode-toggle">
+            <div className="flex rounded-full border border-border-custom p-0.5 bg-surface-muted" id="reading-mode-toggle">
               <button
                 onClick={() => setReadingMode('continuous')}
                 className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold arabic-text transition-all cursor-pointer ${
@@ -597,7 +609,7 @@ export const QuranSection: React.FC = () => {
 
           {/* Reading panel */}
           <div 
-            className={`rounded-3xl border transition-all duration-300 p-6 sm:p-10 shadow-sm flex flex-col items-center relative overflow-visible min-h-[550px] ${
+            className={`rounded-3xl border transition-all duration-300 px-3 py-6 sm:p-10 shadow-sm flex flex-col items-center relative overflow-visible min-h-[550px] ${
               quranTheme === 'cream' 
                 ? 'bg-[#FAF6EC] border-[#E8DFC9] text-[#2B2519]' 
                 : 'bg-surface border-border-custom text-text-primary'
@@ -618,7 +630,7 @@ export const QuranSection: React.FC = () => {
 
             {/* Active Header Block - Mode aware */}
             {viewMode === 'surah' && selectedSurah ? (
-              <div className="text-center mb-8" id="mushaf-surah-header">
+              <div className="text-center mb-6 sm:mb-8" id="mushaf-surah-header">
                 <h2 className="arabic-text text-2xl sm:text-3xl font-black text-primary" id="mushaf-surah-title">
                   سُورَةُ {selectedSurah.nameArabic}
                 </h2>
@@ -627,11 +639,11 @@ export const QuranSection: React.FC = () => {
                 </p>
               </div>
             ) : viewMode === 'surah' ? (
-              <div className="text-center mb-8" id="mushaf-surah-header-fallback">
+              <div className="text-center mb-6 sm:mb-8" id="mushaf-surah-header-fallback">
                 <h2 className="arabic-text text-2xl sm:text-3xl font-black text-primary">سُورَةُ الفَاتِحَة</h2>
               </div>
             ) : viewMode === 'juz' ? (
-              <div className="text-center mb-8" id="mushaf-juz-header">
+              <div className="text-center mb-6 sm:mb-8" id="mushaf-juz-header">
                 <h2 className="arabic-text text-2xl sm:text-3xl font-black text-primary">
                   {JUZ_INFO[selectedJuzNum - 1]?.nameAr || `الجزء ${selectedJuzNum}`}
                 </h2>
@@ -640,7 +652,7 @@ export const QuranSection: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div className="text-center mb-8" id="mushaf-page-header">
+              <div className="text-center mb-6 sm:mb-8" id="mushaf-page-header">
                 <h2 className="arabic-text text-2xl sm:text-3xl font-black text-primary">
                   {isAr ? 'الصفحة' : 'Page'} {selectedPageNum}
                 </h2>
@@ -653,7 +665,7 @@ export const QuranSection: React.FC = () => {
             {/* Surah Bismillah - only in surah mode */}
             {viewMode === 'surah' && selectedSurahNum !== 1 && selectedSurahNum !== 9 && (
               <div 
-                className="text-center quran-text text-3xl sm:text-4xl my-10 tracking-wide font-normal select-none"
+                className="text-center quran-text text-2xl sm:text-4xl my-6 sm:my-10 tracking-wide font-normal select-none"
                 style={{
                   textShadow: '0 1px 2px rgba(0,0,0,0.05)',
                   fontFeatureSettings: '"ccmp" 1, "locl" 1, "rlig" 1, "calt" 1',
@@ -678,7 +690,7 @@ export const QuranSection: React.FC = () => {
                   return (
                     <div 
                       key={v.id} 
-                      className={`group py-6 px-4 transition-all duration-200 flex flex-col gap-4 relative rounded-2xl ${
+                      className={`group py-5 px-2 sm:py-6 sm:px-4 transition-all duration-200 flex flex-col gap-4 relative rounded-2xl ${
                         isSelectedForTafsir 
                           ? 'bg-primary/5' 
                           : isPlaying
@@ -777,7 +789,7 @@ export const QuranSection: React.FC = () => {
                             dir="rtl"
                             lang="ar"
                             style={{ 
-                              fontSize: `${fontSizePercent * 0.18 + 18}px`,
+                              fontSize: `${quranFontPx}px`,
                               color: quranTextColor,
                             }}
                           >
@@ -830,11 +842,11 @@ export const QuranSection: React.FC = () => {
               /* 2. Mushaf Mode - continuous flowing prose paragraphs */
               <div className="w-full flex flex-col items-center gap-6" id="mushaf-verses-continuous-container">
                 <div 
-                  className="w-full max-w-[950px] mx-auto text-right quran-text select-text leading-[2.6] sm:leading-[2.8]"
+                  className="w-full max-w-[950px] mx-auto text-right quran-text select-text leading-[2.3] sm:leading-[2.8]"
                   dir="rtl"
                   lang="ar"
                   style={{ 
-                    fontSize: `${fontSizePercent * 0.18 + 18}px`,
+                    fontSize: `${quranFontPx}px`,
                     textAlign: 'justify',
                     textJustify: 'inter-word',
                     color: quranTextColor,
