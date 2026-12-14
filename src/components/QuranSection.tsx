@@ -15,11 +15,13 @@ import {
   List,
   ChevronLeft,
   ChevronDown,
+  Bookmark,
+  MapPin,
   SlidersHorizontal,
   X,
   Play
 } from 'lucide-react';
-import { quranService, QuranChapter, QuranVerse, TafsirData, JuzItem } from '../services/quranService';
+import { quranService, QuranChapter, QuranVerse, QuranSearchResult, TafsirData, JuzItem } from '../services/quranService';
 import { JUZ_INFO, TOTAL_PAGES } from '../data/juzMapping';
 
 const VerseMarker: React.FC<{ number: number }> = ({ number }) => {
@@ -98,10 +100,89 @@ export const QuranSection: React.FC = () => {
     return typeof saved === 'number' && saved >= 80 && saved <= 180 ? saved : 100;
   });
   const [showSettingsSheet, setShowSettingsSheet] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<'index' | 'verses' | 'bookmarks'>('index');
+  const [verseResults, setVerseResults] = useState<QuranSearchResult[]>([]);
+  const [searchingVerses, setSearchingVerses] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [gotoVerseInput, setGotoVerseInput] = useState('');
   // On phones the index is a drawer: picking an entry should reveal the text.
   const closeSidebarOnMobile = () => {
     if (window.innerWidth < 1024) setShowSidebar(false);
   };
+
+  // Jump to a verse: "Continue reading" already switches to the surah and
+  // scrolls to the verse once it has loaded.
+  const goToVerse = (surahNumber: number, verseNumber: number) => {
+    setQuranContinueTarget({ surahNumber, verseNumber });
+    closeSidebarOnMobile();
+  };
+
+  // Bookmarks (any number of verses, kept in settings).
+  const bookmarks = settings.quranBookmarks ?? [];
+  const verseSurahOf = (v: QuranVerse) => parseInt(v.verseKey.split(':')[0], 10) || selectedSurahNum;
+  const isBookmarked = (v: QuranVerse) =>
+    bookmarks.some((b) => b.surahNumber === verseSurahOf(v) && b.verseNumber === v.verseNumber);
+  const toggleBookmark = (v: QuranVerse) => {
+    const surahNumber = verseSurahOf(v);
+    if (isBookmarked(v)) {
+      updateSettings({
+        quranBookmarks: bookmarks.filter((b) => !(b.surahNumber === surahNumber && b.verseNumber === v.verseNumber)),
+      });
+    } else {
+      updateSettings({
+        quranBookmarks: [
+          { surahNumber, verseNumber: v.verseNumber, text: v.textUthmani.slice(0, 90), createdAt: Date.now() },
+          ...bookmarks,
+        ],
+      });
+    }
+  };
+  const removeBookmark = (b: { surahNumber: number; verseNumber: number }) =>
+    updateSettings({
+      quranBookmarks: bookmarks.filter((x) => !(x.surahNumber === b.surahNumber && x.verseNumber === b.verseNumber)),
+    });
+
+  // "2:255" in the search box jumps straight to that verse.
+  const toLatinDigits = (str: string) => str.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const verseRef = (() => {
+    const m = toLatinDigits(quranSearchQuery).match(/^\s*(\d{1,3})\s*[:\-/،]\s*(\d{1,3})\s*$/);
+    if (!m) return null;
+    const surah = Number(m[1]);
+    const verse = Number(m[2]);
+    const ch = chapters.find((x) => x.id === surah);
+    return ch && verse >= 1 && verse <= ch.versesCount ? { surah, verse, name: ch.nameArabic } : null;
+  })();
+
+  // Full-text verse search (debounced), only while that tab is open.
+  useEffect(() => {
+    const q = quranSearchQuery.trim();
+    if (sidebarTab !== 'verses' || q.length < 2 || /^[\d٠-٩\s:\-/،]+$/.test(q)) {
+      setVerseResults([]);
+      setSearchingVerses(false);
+      setSearchFailed(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchingVerses(true);
+    setSearchFailed(false);
+    const timer = window.setTimeout(async () => {
+      try {
+        const r = await quranService.searchQuran(q);
+        if (!cancelled) setVerseResults(r);
+      } catch {
+        if (!cancelled) {
+          setVerseResults([]);
+          setSearchFailed(true);
+        }
+      } finally {
+        if (!cancelled) setSearchingVerses(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [quranSearchQuery, sidebarTab]);
   // Height of the app's sticky header, so the reading bar can stick beneath it.
   const [headerH, setHeaderH] = useState(0);
   useEffect(() => {
@@ -174,12 +255,14 @@ export const QuranSection: React.FC = () => {
       if (viewMode === 'surah' && verses.length > 0) {
         const now = Date.now();
         if (now - lastTrackSaveTimeRef.current > 700) {
-          const rowEls = document.querySelectorAll('[id^="verse-row-"]');
+          // Verse elements are `verse-row-N` in verse-by-verse mode and
+          // `verse-inline-N` in continuous reading (the default).
+          const rowEls = document.querySelectorAll('[id^="verse-row-"], [id^="verse-inline-"]');
           let topVerse = -1;
           for (const el of Array.from(rowEls)) {
             const rect = (el as HTMLElement).getBoundingClientRect();
-            if (rect.top <= 120) {
-              const num = parseInt((el as HTMLElement).id.replace('verse-row-', ''), 10);
+            if (rect.top <= headerH + 100) {
+              const num = parseInt((el as HTMLElement).id.replace(/^verse-(row|inline)-/, ''), 10);
               if (!isNaN(num)) topVerse = num;
             } else {
               break;
@@ -206,7 +289,7 @@ export const QuranSection: React.FC = () => {
     handleScroll();
     
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [verses, quranTheme, fontSizePercent, showTranslation, readingMode, viewMode, selectedSurahNum]);
+  }, [verses, quranTheme, fontSizePercent, showTranslation, readingMode, viewMode, selectedSurahNum, headerH]);
 
   // Active Tafsir State
   const [activeTafsirVerse, setActiveTafsirVerse] = useState<QuranVerse | null>(null);
@@ -301,21 +384,30 @@ export const QuranSection: React.FC = () => {
     }
   }, [quranContinueTarget]);
 
-  // 2c. When verses are loaded and a continue target is set, scroll to the saved verse
+  // 2c. When the target surah's verses are loaded, scroll to the verse and highlight it.
   useEffect(() => {
     if (
       quranContinueTarget &&
       viewMode === 'surah' &&
+      !loadingVerses &&
       verses.length > 0 &&
-      selectedSurahNum === quranContinueTarget.surahNumber
+      selectedSurahNum === quranContinueTarget.surahNumber &&
+      // `verses` may still hold the previous surah while the new one loads.
+      verses[0].verseKey.startsWith(`${quranContinueTarget.surahNumber}:`)
     ) {
-      const el = document.getElementById(`verse-row-${quranContinueTarget.verseNumber}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      const n = quranContinueTarget.verseNumber;
+      // Wait a frame so the verse elements exist after render.
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`verse-row-${n}`) ?? document.getElementById(`verse-inline-${n}`);
+        if (el) {
+          const top = el.getBoundingClientRect().top + window.scrollY - (headerH + 140);
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+          setActiveVerseNumber(n);
+        }
+      });
       setQuranContinueTarget(null);
     }
-  }, [quranContinueTarget, verses, viewMode, selectedSurahNum]);
+  }, [quranContinueTarget, verses, viewMode, selectedSurahNum, loadingVerses]);
 
   // 3. Save Reading Progress to User Settings
   const handleSaveProgress = (verseNumber = 1) => {
@@ -605,12 +697,49 @@ export const QuranSection: React.FC = () => {
                   </button>
                 )}
 
+                {viewMode === 'surah' && selectedSurah && (
+                  <div className="mb-5" id="goto-verse">
+                    <p className="arabic-text mb-2 text-xs font-bold text-text-secondary">
+                      الانتقال إلى آية (١ – {selectedSurah.versesCount})
+                    </p>
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const n = Number(toLatinDigits(gotoVerseInput));
+                        if (Number.isInteger(n) && n >= 1 && n <= selectedSurah.versesCount) {
+                          setShowSettingsSheet(false);
+                          setGotoVerseInput('');
+                          goToVerse(selectedSurah.id, n);
+                        }
+                      }}
+                    >
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={gotoVerseInput}
+                        onChange={(e) => setGotoVerseInput(e.target.value)}
+                        placeholder="رقم الآية"
+                        className="arabic-text flex-1 rounded-2xl border border-border-custom bg-surface-muted px-4 py-3 text-center text-sm font-bold focus:border-primary focus:outline-none"
+                        id="goto-verse-input"
+                      />
+                      <button
+                        type="submit"
+                        className="arabic-text rounded-2xl bg-primary px-6 py-3 text-xs font-bold text-white cursor-pointer"
+                        id="btn-goto-verse"
+                      >
+                        اذهب
+                      </button>
+                    </form>
+                  </div>
+                )}
+
                 <button
-                  onClick={() => handleSaveProgress(1)}
+                  onClick={() => handleSaveProgress(lastTrackedVerseRef.current > 0 ? lastTrackedVerseRef.current : 1)}
                   className="flex w-full items-center justify-between rounded-2xl border border-primary/15 bg-primary/5 px-4 py-3 text-xs font-bold text-primary cursor-pointer"
                   id="btn-save-progress"
                 >
-                  <BookMarked className="h-4 w-4" />
+                  <MapPin className="h-4 w-4" />
                   <span className="arabic-text">{isSavedProgress ? 'تم حفظ التقدم!' : 'حفظ موضع القراءة'}</span>
                 </button>
               </div>
@@ -764,6 +893,20 @@ export const QuranSection: React.FC = () => {
                             <span className="text-[10px] font-bold arabic-text">{isAr ? 'التفسير' : 'View Tafsir'}</span>
                           </button>
 
+                          {/* Bookmark this verse */}
+                          <button
+                            onClick={() => toggleBookmark(v)}
+                            className={`p-2 rounded-full border transition-colors cursor-pointer ${
+                              isBookmarked(v)
+                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-600'
+                                : 'bg-surface border-border-custom text-text-secondary hover:text-primary hover:bg-primary/5'
+                            }`}
+                            title={isBookmarked(v) ? 'إزالة العلامة' : 'إضافة علامة'}
+                            id={`btn-bookmark-${v.verseNumber}`}
+                          >
+                            <Bookmark className={`h-3.5 w-3.5 ${isBookmarked(v) ? 'fill-amber-500' : ''}`} />
+                          </button>
+
                           {/* Mark reading progress to this verse */}
                           <button
                             onClick={() => handleSaveProgress(v.verseNumber)}
@@ -771,7 +914,7 @@ export const QuranSection: React.FC = () => {
                             title="حفظ موضع القراءة هنا"
                             id={`btn-save-progress-here-${v.verseNumber}`}
                           >
-                            <BookMarked className="h-3.5 w-3.5" />
+                            <MapPin className="h-3.5 w-3.5" />
                           </button>
 
                           {/* Copy Button */}
@@ -805,6 +948,7 @@ export const QuranSection: React.FC = () => {
                           >
                             {v.textUthmani}
                             <VerseMarker number={v.verseNumber} />
+                            {isBookmarked(v) && <Bookmark className="inline h-3.5 w-3.5 mx-1 align-middle text-amber-500 fill-amber-500" aria-label="علامة" />}
                           </p>
                         </div>
 
@@ -906,6 +1050,7 @@ export const QuranSection: React.FC = () => {
                       >
                         {v.textUthmani}
                         <VerseMarker number={v.verseNumber} />
+                        {isBookmarked(v) && <Bookmark className="inline h-3.5 w-3.5 mx-0.5 align-middle text-amber-500 fill-amber-500" aria-label="علامة" />}
                         
                         {/* Hover action popup for continuous mode */}
                         <span 
@@ -947,13 +1092,24 @@ export const QuranSection: React.FC = () => {
                             <span className="text-[9px] font-bold arabic-text hidden sm:inline-block">{isAr ? 'التفسير' : 'Tafsir'}</span>
                           </button>
 
+                          {/* Bookmark Button */}
+                          <button
+                            onClick={() => toggleBookmark(v)}
+                            className={`p-1.5 rounded-full hover:bg-primary/10 transition-colors cursor-pointer ${
+                              isBookmarked(v) ? 'text-amber-600' : 'text-text-secondary hover:text-primary'
+                            }`}
+                            title={isBookmarked(v) ? 'إزالة العلامة' : 'إضافة علامة'}
+                          >
+                            <Bookmark className={`h-3.5 w-3.5 ${isBookmarked(v) ? 'fill-amber-500' : ''}`} />
+                          </button>
+
                           {/* Save Progress Button */}
                           <button
                             onClick={() => handleSaveProgress(v.verseNumber)}
                             className="p-1.5 rounded-full text-text-secondary hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                             title="حفظ موضع القراءة"
                           >
-                            <BookMarked className="h-3.5 w-3.5" />
+                            <MapPin className="h-3.5 w-3.5" />
                           </button>
 
                           {/* Copy Button */}
@@ -1118,12 +1274,32 @@ export const QuranSection: React.FC = () => {
               <h3 className="arabic-text text-md font-extrabold text-text-primary">مصحف زاد المعرفة</h3>
             </div>
 
-            {/* Standard Surah index search */}
-            <div className="relative w-full" id="search-surah-wrapper">
+            {/* Sidebar tabs: index / verse search / bookmarks */}
+            <div className="flex gap-1 rounded-2xl border border-border-custom bg-surface-muted p-1" id="sidebar-tabs">
+              {([
+                ['index', 'الفهرس'],
+                ['verses', 'بحث في الآيات'],
+                ['bookmarks', `العلامات${bookmarks.length ? ` (${bookmarks.length})` : ''}`],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setSidebarTab(id)}
+                  className={`arabic-text flex-1 rounded-xl px-2 py-2 text-[11px] font-bold transition-all cursor-pointer ${
+                    sidebarTab === id ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                  id={`sidebar-tab-${id}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Search box (surah index or verse text) */}
+            <div className={`relative w-full ${sidebarTab === 'bookmarks' ? 'hidden' : ''}`} id="search-surah-wrapper">
               <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-text-secondary" />
               <input
                 type="text"
-                placeholder="ابحث عن سورة بالاسم أو رقمها..."
+                placeholder={sidebarTab === 'verses' ? 'ابحث في نص القرآن، أو اكتب 2:255...' : 'ابحث عن سورة بالاسم أو رقمها...'}
                 value={quranSearchQuery}
                 onChange={(e) => setQuranSearchQuery(e.target.value)}
                 className="arabic-text text-xs w-full rounded-full border border-border-custom bg-surface py-2.5 pr-10 pl-4 focus:outline-none focus:border-primary transition-colors text-right font-medium"
@@ -1132,8 +1308,100 @@ export const QuranSection: React.FC = () => {
             </div>
           </div>
 
+          {/* Verse text search results */}
+          {sidebarTab === 'verses' && (
+            <div className="flex flex-col gap-2 overflow-y-auto max-h-[500px] pr-1" id="sidebar-verse-results">
+              {verseRef && (
+                <button
+                  onClick={() => goToVerse(verseRef.surah, verseRef.verse)}
+                  className="w-full rounded-2xl border border-primary/30 bg-primary/5 p-3.5 text-right cursor-pointer active-press"
+                  id="verse-ref-jump"
+                >
+                  <span className="arabic-text text-sm font-black text-primary">
+                    اذهب إلى سورة {verseRef.name} – آية {verseRef.verse}
+                  </span>
+                </button>
+              )}
+              {!verseRef && quranSearchQuery.trim().length < 2 && (
+                <p className="arabic-text text-xs font-semibold text-text-secondary text-center py-6">
+                  اكتب كلمة أو جزءًا من آية للبحث في نص القرآن.
+                </p>
+              )}
+              {searchingVerses && (
+                <div className="flex justify-center py-6">
+                  <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-primary" />
+                </div>
+              )}
+              {searchFailed && (
+                <p className="arabic-text text-xs font-semibold text-red-500 text-center py-4">
+                  تعذّر البحث. تحقق من الاتصال بالإنترنت.
+                </p>
+              )}
+              {!searchingVerses && !searchFailed && !verseRef && quranSearchQuery.trim().length >= 2 && verseResults.length === 0 && (
+                <p className="arabic-text text-xs font-semibold text-text-secondary text-center py-6">لا توجد نتائج.</p>
+              )}
+              {verseResults.map((r) => {
+                const [sn, vn] = r.verseKey.split(':').map(Number);
+                const ch = chapters.find((x) => x.id === sn);
+                return (
+                  <button
+                    key={r.verseKey}
+                    onClick={() => goToVerse(sn, vn)}
+                    className="w-full rounded-2xl border border-border-custom/50 bg-surface p-3.5 text-right hover:border-primary/30 cursor-pointer active-press"
+                    id={`verse-result-${sn}-${vn}`}
+                  >
+                    <span className="arabic-text mb-1 block text-[11px] font-black text-primary">
+                      سورة {ch?.nameArabic ?? sn} – آية {vn}
+                    </span>
+                    <span className="quran-text block text-base leading-loose text-text-primary line-clamp-3" dir="rtl">
+                      {r.textUthmani.replace(/<[^>]+>/g, '')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Bookmarks list */}
+          {sidebarTab === 'bookmarks' && (
+            <div className="flex flex-col gap-2 overflow-y-auto max-h-[500px] pr-1" id="sidebar-bookmarks">
+              {bookmarks.length === 0 && (
+                <p className="arabic-text text-xs font-semibold text-text-secondary text-center py-8 leading-loose">
+                  لا توجد علامات بعد.<br />اضغط على أيقونة العلامة بجانب أي آية لحفظها هنا.
+                </p>
+              )}
+              {bookmarks.map((b) => {
+                const ch = chapters.find((x) => x.id === b.surahNumber);
+                return (
+                  <div
+                    key={`${b.surahNumber}:${b.verseNumber}`}
+                    className="flex items-start gap-2 rounded-2xl border border-border-custom/50 bg-surface p-3"
+                    id={`bookmark-${b.surahNumber}-${b.verseNumber}`}
+                  >
+                    <button
+                      onClick={() => removeBookmark(b)}
+                      className="mt-0.5 shrink-0 rounded-full p-1.5 text-text-secondary hover:text-red-500 hover:bg-surface-muted cursor-pointer"
+                      aria-label="حذف العلامة"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => goToVerse(b.surahNumber, b.verseNumber)}
+                      className="min-w-0 flex-1 text-right cursor-pointer"
+                    >
+                      <span className="arabic-text mb-1 block text-[11px] font-black text-primary">
+                        سورة {ch?.nameArabic ?? b.surahNumber} – آية {b.verseNumber}
+                      </span>
+                      <span className="quran-text block truncate text-base text-text-primary" dir="rtl">{b.text}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Sidebar scrollable container */}
-          <div className="flex flex-col gap-2 overflow-y-auto max-h-[500px] pr-1" id="sidebar-scrollable-content">
+          <div className={`flex flex-col gap-2 overflow-y-auto max-h-[500px] pr-1 ${sidebarTab === 'index' ? '' : 'hidden'}`} id="sidebar-scrollable-content">
             
             {/* 1. Surah index display (only in surah mode) */}
             {viewMode === 'surah' && (

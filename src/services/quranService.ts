@@ -285,12 +285,12 @@ export class QuranComProvider implements IQuranProvider {
   }
 
   async searchQuran(query: string): Promise<QuranSearchResult[]> {
-    const cacheKey = `search_${encodeURIComponent(query)}`;
+    const cacheKey = `search_v2_${encodeURIComponent(query)}`;
     const cached = QuranCache.get<QuranSearchResult[]>(cacheKey);
     if (cached) return cached;
 
     try {
-      const res = await fetch(`${this.baseUrl}/search?query=${encodeURIComponent(query)}&size=15&language=ar`);
+      const res = await fetch(`${this.baseUrl}/search?q=${encodeURIComponent(query)}&size=20`);
       if (!res.ok) throw new Error('Failed to search Quran');
       const data = await res.json();
       

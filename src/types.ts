@@ -117,6 +117,14 @@ export interface AdhanSettings {
   volume: number;
 }
 
+export interface QuranBookmark {
+  surahNumber: number;
+  verseNumber: number;
+  /** Short snippet of the verse so the list needs no network. */
+  text: string;
+  createdAt: number;
+}
+
 export interface UserSettings {
   theme: 'light' | 'dark';
   fontFamily: 'ibmPlexSans' | 'tajawal';
@@ -140,6 +148,7 @@ export interface UserSettings {
   quranFontPercent?: number;
   quranReadingMode?: 'verse' | 'continuous';
   quranShowTranslation?: boolean;
+  quranBookmarks?: QuranBookmark[];
   adhkarStreak: {
     count: number;
     lastCompletedDate: string; // YYYY-MM-DD
