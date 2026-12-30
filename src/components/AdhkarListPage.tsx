@@ -29,6 +29,7 @@ import {
   X,
   ShieldCheck,
 } from 'lucide-react';
+import { arabicCountNoun } from '../utils/arabicPlural';
 
 const getCategoryIcon = (iconName: string, className: string = "h-5 w-5") => {
   const cls = className;
@@ -315,6 +316,7 @@ export const AdhkarListPage: React.FC = () => {
         <div className="flex items-center justify-between mb-3">
           <button
             onClick={goToPrev}
+            aria-label={isAr ? 'الذكر السابق' : 'Previous dhikr'}
             disabled={currentIndex === 0}
             className={`p-2 rounded-full border transition-all active-press ${
               currentIndex === 0
@@ -331,6 +333,7 @@ export const AdhkarListPage: React.FC = () => {
 
           <button
             onClick={goToNext}
+            aria-label={isAr ? 'الذكر التالي' : 'Next dhikr'}
             disabled={currentIndex === totalInCategory - 1}
             className={`p-2 rounded-full border transition-all active-press ${
               currentIndex === totalInCategory - 1
@@ -410,6 +413,13 @@ export const AdhkarListPage: React.FC = () => {
             {/* Right: Big Counter Button */}
             <button
               onClick={incrementAndCheck}
+              aria-label={
+                isCompleted
+                  ? (isAr ? 'اكتمل الذكر' : 'Dhikr completed')
+                  : (isAr
+                      ? `عدّ الذكر، المتبقي ${remaining} ${arabicCountNoun(remaining, 'مرة', 'مرات')}`
+                      : `Count dhikr, ${remaining} remaining`)
+              }
               className={`relative flex flex-col items-center justify-center h-20 w-20 rounded-full border-2 transition-all duration-200 cursor-pointer active-press ${
                 isCompleted
                   ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600'
@@ -424,7 +434,7 @@ export const AdhkarListPage: React.FC = () => {
                     {remaining}
                   </span>
                   <span className="arabic-text text-[10px] font-medium text-primary/70 mt-0.5">
-                    {isAr ? (remaining === 1 ? 'مرة' : 'مرات') : (remaining === 1 ? 'time' : 'times')}
+                    {isAr ? arabicCountNoun(remaining, 'مرة', 'مرات') : (remaining === 1 ? 'time' : 'times')}
                   </span>
                 </>
               )}
@@ -448,7 +458,8 @@ export const AdhkarListPage: React.FC = () => {
                     ? 'w-2 h-2 bg-emerald-400'
                     : 'w-2 h-2 bg-border-custom hover:bg-text-secondary/50'
                 }`}
-                aria-label={`Go to dhikr ${idx + 1}`}
+                aria-label={isAr ? `الانتقال إلى الذكر ${idx + 1}` : `Go to dhikr ${idx + 1}`}
+                aria-current={idx === currentIndex ? 'true' : undefined}
               />
             );
           })}

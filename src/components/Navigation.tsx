@@ -7,13 +7,14 @@ export const Navigation: React.FC = () => {
   const { activeTab, setActiveTab, settings, updateSettings, setActiveCategory } = useApp();
   const [profileOpen, setProfileOpen] = useState(false);
 
+  // Reading order: the page is dir="rtl", so the first item sits rightmost.
   const navItems = [
-    { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', icon: Settings },
-    { id: 'hadith', labelAr: 'الحديث', labelEn: 'Hadith', icon: BookOpen },
-    { id: 'prayer', labelAr: 'مواقيت الصلاة', labelEn: 'Prayer Times', icon: Compass },
-    { id: 'quran', labelAr: 'القرآن', labelEn: 'Quran', icon: BookOpen },
-    { id: 'adhkar', labelAr: 'الأذكار', labelEn: 'Adhkar', icon: Book },
     { id: 'home', labelAr: 'الرئيسية', labelEn: 'Home', icon: Home },
+    { id: 'adhkar', labelAr: 'الأذكار', labelEn: 'Adhkar', icon: Book },
+    { id: 'quran', labelAr: 'القرآن', labelEn: 'Quran', icon: BookOpen },
+    { id: 'prayer', labelAr: 'مواقيت الصلاة', labelEn: 'Prayer Times', icon: Compass },
+    { id: 'hadith', labelAr: 'الحديث', labelEn: 'Hadith', icon: BookOpen },
+    { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', icon: Settings },
   ] as const;
 
   const isAr = settings.language === 'ar';
@@ -21,6 +22,7 @@ export const Navigation: React.FC = () => {
   const handleTabChange = (tab: typeof activeTab) => {
     setActiveTab(tab);
     setActiveCategory(null); // Reset deep linked category
+    // Covers re-tapping the current tab; switching tabs is handled in App.
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -35,7 +37,7 @@ export const Navigation: React.FC = () => {
             <button
               onClick={() => handleTabChange('settings')}
               className="flex h-8 w-8 items-center justify-center rounded-full border border-border-custom bg-surface-muted text-text-secondary transition-transform hover:scale-105 active:scale-95"
-              aria-label="Profile Settings"
+              aria-label={isAr ? 'الإعدادات' : 'Settings'}
               id="btn-profile"
             >
               <User className="h-4 w-4" />
@@ -46,7 +48,7 @@ export const Navigation: React.FC = () => {
                 updateSettings({ theme: settings.theme === 'light' ? 'dark' : 'light' });
               }}
               className="rounded-full p-2 text-text-secondary hover:bg-surface-muted hover:text-text-primary transition-all active:scale-95"
-              aria-label="Toggle Theme"
+              aria-label={settings.theme === 'light' ? (isAr ? 'تفعيل الوضع الداكن' : 'Switch to dark mode') : (isAr ? 'تفعيل الوضع الفاتح' : 'Switch to light mode')}
               id="btn-theme-toggle"
             >
               {settings.theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5 text-accent-gold" />}
@@ -55,7 +57,7 @@ export const Navigation: React.FC = () => {
             <button
               onClick={() => handleTabChange('adhkar')}
               className="rounded-full p-2 text-text-secondary hover:bg-surface-muted hover:text-text-primary transition-all active:scale-95 md:flex hidden"
-              aria-label="Search Adhkar"
+              aria-label={isAr ? 'البحث في الأذكار' : 'Search adhkar'}
               id="btn-search-trigger"
             >
               <Search className="h-5 w-5" />
@@ -64,13 +66,14 @@ export const Navigation: React.FC = () => {
 
           {/* Right Navigation & Logo */}
           <div className="flex items-center gap-8" id="header-right-nav">
-            <nav className="hidden md:flex items-center gap-6" id="desktop-nav">
+            <nav className="hidden md:flex items-center gap-6" id="desktop-nav" aria-label={isAr ? 'التنقل الرئيسي' : 'Main navigation'}>
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
                     onClick={() => handleTabChange(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
                     className={`relative py-2 text-sm font-medium transition-colors hover:text-primary ${
                       isActive ? 'text-primary font-semibold' : 'text-text-secondary'
                     }`}
@@ -105,7 +108,7 @@ export const Navigation: React.FC = () => {
       </header>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 z-40 md:hidden flex h-16 w-full border-t border-border-custom bg-surface/95 backdrop-blur-md pb-safe" id="mobile-bottom-nav">
+      <nav className="fixed bottom-0 left-0 z-40 md:hidden flex h-16 w-full border-t border-border-custom bg-surface/95 backdrop-blur-md pb-safe" id="mobile-bottom-nav" aria-label={isAr ? 'التنقل الرئيسي' : 'Main navigation'}>
         <div className="flex w-full items-center justify-around px-2">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
@@ -114,6 +117,7 @@ export const Navigation: React.FC = () => {
               <button
                 key={item.id}
                 onClick={() => handleTabChange(item.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center gap-1 py-1 px-3 transition-colors ${
                   isActive ? 'text-primary' : 'text-text-secondary'
                 }`}

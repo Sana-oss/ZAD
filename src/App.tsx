@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navigation } from './components/Navigation';
 import { HomeSection } from './components/HomeSection';
@@ -21,6 +21,13 @@ const AppContent: React.FC = () => {
   const { activeTab, settings } = useApp();
   useAdhanScheduler();
   useNativePrayerNotifications();
+
+  // Every tab opens at its top. Instant and before paint: a smooth scroll gets
+  // cut short when the new tab's height differs. Runs ahead of the sections'
+  // own effects, so "continue reading" can still scroll to its verse.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [activeTab]);
 
   const renderActiveSection = () => {
     switch (activeTab) {

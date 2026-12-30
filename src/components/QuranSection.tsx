@@ -22,6 +22,7 @@ import {
   Play
 } from 'lucide-react';
 import { quranService, QuranChapter, QuranVerse, QuranSearchResult, TafsirData, JuzItem } from '../services/quranService';
+import { versesLabelAr } from '../utils/arabicPlural';
 import { JUZ_INFO, TOTAL_PAGES } from '../data/juzMapping';
 
 const VerseMarker: React.FC<{ number: number }> = ({ number }) => {
@@ -567,7 +568,7 @@ export const QuranSection: React.FC = () => {
               </span>
               <span className="arabic-text text-[10px] font-bold text-text-secondary truncate max-w-full">
                 {viewMode === 'surah' && selectedSurah
-                  ? `${selectedSurah.revelationPlace === 'makkah' ? 'مكية' : 'مدنية'} · ${selectedSurah.versesCount} آيات${selectedSurah.pages?.[0] ? ` · ص ${selectedSurah.pages[0]}` : ''}`
+                  ? `${selectedSurah.revelationPlace === 'makkah' ? 'مكية' : 'مدنية'} · ${versesLabelAr(selectedSurah.versesCount)}${selectedSurah.pages?.[0] ? ` · ص ${selectedSurah.pages[0]}` : ''}`
                   : viewMode === 'juz'
                     ? JUZ_INFO[selectedJuzNum - 1]?.surahNameAr || ''
                     : isAr ? `من ${TOTAL_PAGES} صفحة` : `of ${TOTAL_PAGES}`}
@@ -774,7 +775,7 @@ export const QuranSection: React.FC = () => {
                   سُورَةُ {selectedSurah.nameArabic}
                 </h2>
                 <p className="arabic-text text-xs text-text-secondary mt-1 font-bold">
-                  {isAr ? (selectedSurah.revelationPlace === 'makkah' ? 'مكية' : 'مدنية') : selectedSurah.revelationPlace.toUpperCase()} | {selectedSurah.versesCount} {isAr ? 'آيات' : 'Verses'}
+                  {isAr ? (selectedSurah.revelationPlace === 'makkah' ? 'مكية' : 'مدنية') : selectedSurah.revelationPlace.toUpperCase()} | {isAr ? versesLabelAr(selectedSurah.versesCount) : `${selectedSurah.versesCount} Verses`}
                 </p>
               </div>
             ) : viewMode === 'surah' ? (
@@ -1426,7 +1427,7 @@ export const QuranSection: React.FC = () => {
                       >
                         <div className="text-left" id={`surah-left-${surah.id}`}>
                           <span className={`arabic-text text-[10px] font-bold block ${isActive ? 'text-white/90' : 'text-text-secondary'}`}>
-                            {surah.versesCount} {isAr ? 'آيات' : 'Verses'}
+                            {isAr ? versesLabelAr(surah.versesCount) : `${surah.versesCount} Verses`}
                           </span>
                           <span className={`text-[9px] font-sans font-bold block ${isActive ? 'text-white/80' : 'text-text-secondary/70'}`}>
                             {surah.revelationPlace === 'makkah' ? 'MECCAN' : 'MEDINAN'}
