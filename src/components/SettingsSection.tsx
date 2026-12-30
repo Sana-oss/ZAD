@@ -49,6 +49,9 @@ export const SettingsSection: React.FC = () => {
                 settings.theme === 'dark' ? 'bg-primary justify-end' : 'bg-text-secondary/20 justify-start'
               }`}
               id="theme-switch"
+              role="switch"
+              aria-checked={settings.theme === 'dark'}
+              aria-label="الوضع الداكن"
             >
               <span className="h-5 w-5 rounded-full bg-white shadow-sm" />
             </button>
@@ -155,6 +158,9 @@ export const SettingsSection: React.FC = () => {
                   settings.prayerNotifications ? 'bg-primary justify-end' : 'bg-text-secondary/20 justify-start'
                 }`}
                 id="switch-notif-prayer"
+                role="switch"
+                aria-checked={settings.prayerNotifications}
+                aria-label="تنبيهات مواقيت الصلاة"
               >
                 <span className="h-5 w-5 rounded-full bg-white shadow-sm" />
               </button>
@@ -201,6 +207,9 @@ export const SettingsSection: React.FC = () => {
                   settings.adhkarNotifications ? 'bg-primary justify-end' : 'bg-text-secondary/20 justify-start'
                 }`}
                 id="switch-notif-adhkar"
+                role="switch"
+                aria-checked={settings.adhkarNotifications}
+                aria-label="أذكار الصباح والمساء"
               >
                 <span className="h-5 w-5 rounded-full bg-white shadow-sm" />
               </button>
@@ -219,6 +228,9 @@ export const SettingsSection: React.FC = () => {
                   settings.generalNotifications ? 'bg-primary justify-end' : 'bg-text-secondary/20 justify-start'
                 }`}
                 id="switch-notif-general"
+                role="switch"
+                aria-checked={settings.generalNotifications}
+                aria-label="تنبيهات عامة"
               >
                 <span className="h-5 w-5 rounded-full bg-white shadow-sm" />
               </button>

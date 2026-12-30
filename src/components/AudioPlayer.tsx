@@ -356,7 +356,7 @@ export const AudioPlayer: React.FC = () => {
 
   return (
     <div 
-      className={`fixed bottom-16 md:bottom-6 left-4 right-4 md:left-auto md:right-6 z-40 transition-all duration-300 ease-in-out ${
+      className={`fixed bottom-[calc(4.5rem+var(--zad-inset-bottom))] md:bottom-6 left-4 right-4 md:left-auto md:right-6 z-40 transition-all duration-300 ease-in-out ${
         isMinimized ? 'h-16 md:w-80' : 'h-auto md:w-[400px]'
       }`}
       id="floating-audio-player"

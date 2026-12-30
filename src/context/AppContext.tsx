@@ -121,6 +121,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       root.classList.remove('dark');
     }
+    // Android shell: keep status/navigation bar icon colours readable.
+    window.ZadSystemBars?.setDark(settings.theme === 'dark');
 
     // Apply font-family
     if (settings.fontFamily === 'tajawal') {

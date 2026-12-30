@@ -4,6 +4,13 @@ import { Volume2, Volume1, Vibrate, BellOff, Music, Play, Square, BadgeCheck } f
 import { ADHAN_TYPES, ADHAN_SOUND_OPTIONS } from '../data/adhanSounds';
 import { adhanAudioService } from '../services/adhanAudioService';
 
+/** Enter/Space selects a radio row; ignores keys pressed on its inner play button. */
+const onRadioKey = (select: () => void) => (e: React.KeyboardEvent) => {
+  if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault();
+  select();
+};
+
 export const AdhanSettingsCard: React.FC = () => {
   const { settings, updateSettings } = useApp();
   const adhanSettings = settings.adhanSettings ?? {
@@ -96,6 +103,9 @@ export const AdhanSettingsCard: React.FC = () => {
 
   const basicSounds = ADHAN_SOUND_OPTIONS.filter((s) => s.category === 'basic');
   const muezzinSounds = ADHAN_SOUND_OPTIONS.filter((s) => s.category === 'muezzin');
+  // Alert methods and muezzins share one setting, so picking a muezzin must show
+  // up here as a method of its own; otherwise nothing looks selected.
+  const selectedMuezzin = muezzinSounds.find((s) => s.id === adhanSettings.soundOption);
 
   return (
     <div
@@ -146,6 +156,7 @@ export const AdhanSettingsCard: React.FC = () => {
           onChange={handleVolumeChange}
           className="w-full h-2 bg-border-custom rounded-full appearance-none cursor-pointer"
           id="volume-slider"
+          aria-label="مستوى الصوت"
         />
       </div>
 
@@ -153,7 +164,33 @@ export const AdhanSettingsCard: React.FC = () => {
         <p className="text-xs font-semibold text-text-secondary mb-3 uppercase tracking-wider">
           طريقة التنبيه
         </p>
-        <div className="space-y-2">
+        <div className="space-y-2" role="radiogroup" aria-label="طريقة التنبيه">
+          <div
+            role="radio"
+            aria-checked={!!selectedMuezzin}
+            tabIndex={0}
+            className={`flex items-center gap-3 p-3 rounded-2xl border transition-all duration-200 cursor-pointer ${
+              selectedMuezzin
+                ? 'border-primary bg-primary/5'
+                : 'border-border-custom bg-surface-muted hover:border-primary/30'
+            }`}
+            onClick={() => !selectedMuezzin && handleSoundChange('makkah')}
+            onKeyDown={onRadioKey(() => !selectedMuezzin && handleSoundChange('makkah'))}
+            id="sound-method-muezzin"
+          >
+            <Music className="h-5 w-5 text-primary" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-text-primary">أذان بصوت مؤذن</p>
+              <p className="text-xs text-text-secondary mt-0.5">
+                {selectedMuezzin ? selectedMuezzin.nameAr : 'اختر المؤذن من القائمة أدناه'}
+              </p>
+            </div>
+            <div
+              className={`h-5 w-5 rounded-full border-2 transition-all ${
+                selectedMuezzin ? 'border-primary bg-primary' : 'border-border-custom'
+              }`}
+            />
+          </div>
           {basicSounds.map((sound) => (
             <div
               key={sound.id}
@@ -163,6 +200,10 @@ export const AdhanSettingsCard: React.FC = () => {
                   : 'border-border-custom bg-surface-muted hover:border-primary/30'
               }`}
               onClick={() => handleSoundChange(sound.id)}
+              onKeyDown={onRadioKey(() => handleSoundChange(sound.id))}
+              role="radio"
+              aria-checked={adhanSettings.soundOption === sound.id}
+              tabIndex={0}
               id={`sound-${sound.id}`}
             >
               <div className="flex items-center gap-3 flex-1">
@@ -191,7 +232,8 @@ export const AdhanSettingsCard: React.FC = () => {
                     handlePlaySound(sound.id, sound.audioUrl);
                   }}
                   className="ml-2 p-1.5 rounded-lg hover:bg-primary/10 transition-colors active-press"
-                  title="استمع"
+                  title={playingSound === sound.id ? 'إيقاف' : 'استمع'}
+                  aria-label={`${playingSound === sound.id ? 'إيقاف' : 'استمع إلى'} ${sound.nameAr}`}
                   id={`play-${sound.id}`}
                 >
                   {playingSound === sound.id ? (
@@ -210,7 +252,7 @@ export const AdhanSettingsCard: React.FC = () => {
         <p className="text-xs font-semibold text-text-secondary mb-3 uppercase tracking-wider">
           أصوات المؤذنين
         </p>
-        <div className="space-y-2">
+        <div className="space-y-2" role="radiogroup" aria-label="أصوات المؤذنين">
           {muezzinSounds.map((sound) => (
             <div
               key={sound.id}
@@ -220,6 +262,10 @@ export const AdhanSettingsCard: React.FC = () => {
                   : 'border-border-custom bg-surface-muted hover:border-primary/30'
               }`}
               onClick={() => handleSoundChange(sound.id)}
+              onKeyDown={onRadioKey(() => handleSoundChange(sound.id))}
+              role="radio"
+              aria-checked={adhanSettings.soundOption === sound.id}
+              tabIndex={0}
               id={`sound-${sound.id}`}
             >
               <div className="flex items-center gap-3 flex-1">
@@ -251,7 +297,8 @@ export const AdhanSettingsCard: React.FC = () => {
                     handlePlaySound(sound.id, sound.audioUrl);
                   }}
                   className="ml-2 p-1.5 rounded-lg hover:bg-primary/10 transition-colors active-press"
-                  title="استمع"
+                  title={playingSound === sound.id ? 'إيقاف' : 'استمع'}
+                  aria-label={`${playingSound === sound.id ? 'إيقاف' : 'استمع إلى'} ${sound.nameAr}`}
                   id={`play-${sound.id}`}
                 >
                   {playingSound === sound.id ? (
