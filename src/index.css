@@ -127,6 +127,13 @@ body {
 }
 
 /* Arabic typography styling */
+/* The interface font without forcing a direction: the dir attribute decides. */
+.source-text {
+  font-family:
+    var(--font-family-arabic, "IBM Plex Sans Arabic"), "Tajawal", sans-serif;
+  line-height: 1.8;
+}
+
 .arabic-text {
   font-family:
     var(--font-family-arabic, "IBM Plex Sans Arabic"), "Tajawal", sans-serif;

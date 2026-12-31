@@ -49,6 +49,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Fails when QuranEnc/HadeethEnc published a newer version than the bundled
+      # one, or when a bundled text was edited. Fix: npm run content:sync, commit.
+      - name: Check content versions
+        run: npm run content:check
+
       # build:native uses --base=./ so assets resolve inside the app webview.
       # Plain `npm run build` (base /ZAD/) produces a white screen on Android.
       - name: Build web assets for native

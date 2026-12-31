@@ -7,7 +7,7 @@ export const Footer: React.FC = () => {
 
   const isAr = settings.language === 'ar';
 
-  const handleLinkClick = (tab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings', e: React.MouseEvent) => {
+  const handleLinkClick = (tab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'sources', e: React.MouseEvent) => {
     e.preventDefault();
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -18,7 +18,7 @@ export const Footer: React.FC = () => {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
         
         {/* Left Side (RTL: Right side): Quick static informational links */}
-        <div className="flex items-center gap-6 order-2 sm:order-1" id="footer-links">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 order-2 sm:order-1" id="footer-links">
           <a
             href="#contact"
             onClick={(e) => { e.preventDefault(); alert(isAr ? 'بريد الدعم والمقترحات: ssanaf02@gmail.com' : 'Support email: ssanaf02@gmail.com'); }}
@@ -42,6 +42,14 @@ export const Footer: React.FC = () => {
             id="link-privacy"
           >
             {isAr ? 'سياسة الخصوصية' : 'Privacy Policy'}
+          </a>
+          <a
+            href="#sources"
+            onClick={(e) => handleLinkClick('sources', e)}
+            className="text-xs font-semibold text-text-secondary hover:text-primary transition-colors arabic-text"
+            id="link-sources"
+          >
+            {isAr ? 'مصادر المحتوى' : 'Content sources'}
           </a>
           <a
             href="#android-app"

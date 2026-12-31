@@ -1,59 +1,72 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { hadithService, HadithFilterOptions } from '../services/HadithService';
-import { Hadith, HadithGrade } from '../types';
+import React, { useEffect, useState, useCallback } from 'react';
+import { BOOK_FACETS, GRADE_FACETS, hadithService, HadithTag } from '../services/HadithService';
+import { hadithShareText } from '../services/content/attribution';
+import { Hadith } from '../types';
 import { useApp } from '../context/AppContext';
-import { BookOpen, Search, Filter, X, Heart, User, Tag, Share2, Info, Copy, Check, ChevronLeft, ChevronRight, Volume2 } from 'lucide-react';
+import { BookOpen, Search, Filter, X, Heart, Share2, Copy, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { HadithView } from './content/HadithView';
 
 export const HadithSection: React.FC = () => {
   const [hadiths, setHadiths] = useState<Hadith[]>([]);
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedHadith, setSelectedHadith] = useState<Hadith | null>(null);
+  const [failed, setFailed] = useState(false);
   const [viewMode, setViewMode] = useState<'all' | 'favorites'>('all');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   
   // Filter states
   const [selectedBook, setSelectedBook] = useState<string>('');
-  const [selectedNarrator, setSelectedNarrator] = useState<string>('');
-  const [selectedGrade, setSelectedGrade] = useState<HadithGrade | ''>('');
+  const [selectedGrade, setSelectedGrade] = useState<string>('');
+  const [selectedTag, setSelectedTag] = useState<string>('');
+  const [tags, setTags] = useState<HadithTag[]>([]);
   
   const { settings, toggleFavoriteHadith, isFavoriteHadith } = useApp();
   const isAr = settings.language === 'ar';
 
-  const books = useMemo(() => hadithService.getBooks(), []);
-  const narrators = useMemo(() => hadithService.getNarrators(), []);
-  const grades: HadithGrade[] = ['Sahih', 'Hasan', 'Daif', 'Unknown'];
+  useEffect(() => {
+    hadithService.getTags(settings.language).then(setTags, () => setTags([]));
+  }, [settings.language]);
 
   useEffect(() => {
-    const loadHadiths = () => {
+    let active = true;
+    const loadHadiths = async () => {
       setLoading(true);
-      const options: HadithFilterOptions = {
-        query: searchQuery,
-        book: selectedBook,
-        narrator: selectedNarrator,
-        grade: selectedGrade,
-      };
-      
-      let filtered = hadithService.searchAndFilter(options);
-      
-      if (viewMode === 'favorites') {
-        filtered = filtered.filter(h => isFavoriteHadith(h.id));
+      setFailed(false);
+      try {
+        const filtered = await hadithService.searchAndFilter(
+          { query: searchQuery, book: selectedBook, grade: selectedGrade, tag: selectedTag },
+          settings.language
+        );
+        if (!active) return;
+        setHadiths(viewMode === 'favorites' ? filtered.filter((h) => isFavoriteHadith(h.id)) : filtered);
+      } catch (err) {
+        console.error('Could not load hadiths:', err);
+        if (active) setFailed(true);
+      } finally {
+        if (active) setLoading(false);
       }
-      
-      setHadiths(filtered);
-      setLoading(false);
     };
 
     const timer = setTimeout(loadHadiths, 150);
-    return () => clearTimeout(timer);
-  }, [searchQuery, selectedBook, selectedNarrator, selectedGrade, viewMode, settings.favoriteHadiths]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+    // Favourites only change the list in the favourites view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, selectedBook, selectedGrade, selectedTag, viewMode, settings.language, viewMode === 'favorites' && settings.favoriteHadiths]);
 
   // Reset currentIndex whenever filters, viewMode, or search change
   useEffect(() => {
     setCurrentIndex(0);
-  }, [searchQuery, selectedBook, selectedNarrator, selectedGrade, viewMode]);
+  }, [searchQuery, selectedBook, selectedGrade, selectedTag, viewMode, settings.language]);
+
+  // Removing the last favourite in the list must not leave an empty card.
+  useEffect(() => {
+    setCurrentIndex((i) => Math.min(i, Math.max(0, hadiths.length - 1)));
+  }, [hadiths.length]);
 
   // Keyboard navigation (Left/Right arrows)
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -70,21 +83,12 @@ export const HadithSection: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  const getGradeColor = (grade: HadithGrade) => {
-    switch (grade) {
-      case 'Sahih': return 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800';
-      case 'Hasan': return 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:border-orange-800';
-      case 'Daif': return 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800';
-      default: return 'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800/50 dark:text-gray-300 dark:border-gray-700';
-    }
-  };
-
   const handleShare = async (hadith: Hadith) => {
-    const text = `${hadith.textAr}\n\n${hadith.textEn}\n\n${hadith.narrator} - ${hadith.book} (${hadith.reference})`;
+    const text = hadithShareText(hadith);
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Hadith',
+          title: isAr ? 'حديث شريف' : 'Hadith',
           text: text,
         });
       } catch (err) {
@@ -96,7 +100,7 @@ export const HadithSection: React.FC = () => {
   };
 
   const handleCopy = async (hadith: Hadith) => {
-    const text = `${hadith.textAr}\n\n${hadith.textEn}\n\nالراوي: ${hadith.narrator} | المصدر: ${hadith.book} | التخريج: ${hadith.reference}`;
+    const text = hadithShareText(hadith);
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(hadith.id);
@@ -119,7 +123,7 @@ export const HadithSection: React.FC = () => {
             {isAr ? 'الحديث الشريف' : 'Hadith Collection'}
           </h1>
           <p className="arabic-text text-sm text-text-secondary max-w-2xl mx-auto md:mx-0">
-            {isAr ? 'مجموعة من الأحاديث النبوية الشريفة الموثقة' : 'A verified collection of prophetic traditions'}
+            {isAr ? 'أحاديث نبوية مع شروحها من موسوعة HadeethEnc.com' : 'Prophetic hadiths with explanations from HadeethEnc.com'}
           </p>
         </div>
         
@@ -166,6 +170,10 @@ export const HadithSection: React.FC = () => {
            <div className="flex justify-center py-12">
              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary" />
            </div>
+        ) : failed ? (
+          <p className="arabic-text text-center py-12 text-text-secondary font-medium" role="alert">
+            {isAr ? 'تعذّر تحميل الأحاديث. تحقق من الاتصال ثم أعد فتح الصفحة.' : 'The hadiths could not be loaded. Check your connection and reopen this page.'}
+          </p>
         ) : hadiths.length === 0 ? (
           <div className="text-center py-12 bg-surface rounded-3xl border border-border-custom shadow-sm flex flex-col items-center gap-3">
             {viewMode === 'favorites' ? (
@@ -185,7 +193,7 @@ export const HadithSection: React.FC = () => {
                 <Search className="w-10 h-10 text-text-secondary opacity-50" />
                 <p className="text-text-secondary font-medium">{isAr ? 'لم يتم العثور على أحاديث تطابق بحثك.' : 'No hadiths found matching your criteria.'}</p>
                 <button 
-                  onClick={() => { setSearchQuery(''); setSelectedBook(''); setSelectedNarrator(''); setSelectedGrade(''); }}
+                  onClick={() => { setSearchQuery(''); setSelectedBook(''); setSelectedTag(''); setSelectedGrade(''); }}
                   className="mt-2 text-primary hover:underline font-medium text-sm"
                 >
                   {isAr ? 'مسح الفلاتر' : 'Clear Filters'}
@@ -231,53 +239,11 @@ export const HadithSection: React.FC = () => {
             {activeHadith && (
               <div key={activeHadith.id} className="bg-surface rounded-3xl shadow-sm border border-border-custom transition-all duration-300 relative overflow-hidden flex flex-col">
                 
-                {/* Card Header: Book & Grade */}
-                <div className="flex items-center justify-between border-b border-border-custom px-6 sm:px-8 pt-6 pb-4">
-                  <div className="flex items-center gap-2 text-primary font-bold">
-                    <BookOpen className="w-4 h-4" />
-                    <span className="text-sm tracking-wide">{activeHadith.book}</span>
-                    <span className="text-xs text-text-secondary font-medium hidden sm:inline-block">[{activeHadith.reference}]</span>
-                  </div>
-                  {activeHadith.grade && (
-                    <span className={`px-3 py-1 text-xs font-bold rounded-full border ${getGradeColor(activeHadith.grade)} flex items-center gap-1`}>
-                      ✓ {activeHadith.grade}
-                    </span>
-                  )}
+                <div className="px-6 sm:px-8 py-6">
+                  <HadithView hadith={activeHadith} large />
                 </div>
 
-                {/* Card Body - Scrollable if long */}
-                <div className="px-6 sm:px-8 py-6 overflow-y-auto max-h-[60vh] custom-scrollbar">
-                  <div className="flex flex-col gap-6">
-                    {activeHadith.textAr && (
-                      <p className="quran-text text-2xl leading-loose text-right text-text-primary" dir="rtl" lang="ar">
-                        {activeHadith.textAr}
-                      </p>
-                    )}
-                    {activeHadith.textEn && (
-                      <p className="font-serif text-lg leading-relaxed text-text-secondary border-l-4 border-primary/20 pl-4 py-1 italic">
-                        "{activeHadith.textEn}"
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Card Footer: Metadata & Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-4 px-6 sm:px-8 pt-4 pb-6 border-t border-border-custom">
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-text-secondary font-medium">
-                    {/* Narrator */}
-                    <div className="flex items-center gap-1.5 bg-background px-3 py-1.5 rounded-lg border border-border-custom">
-                      <User className="w-4 h-4 text-primary" />
-                      <span>{activeHadith.narrator}</span>
-                    </div>
-                    {/* Tags */}
-                    {activeHadith.tags.length > 0 && (
-                      <div className="flex items-center gap-1.5 bg-background px-3 py-1.5 rounded-lg border border-border-custom">
-                        <Tag className="w-3.5 h-3.5 text-primary" />
-                        <span className="truncate max-w-[120px]">{activeHadith.tags.join(', ')}</span>
-                      </div>
-                    )}
-                  </div>
-                  
+                <div className="flex justify-end px-6 sm:px-8 pt-4 pb-6 border-t border-border-custom">
                   {/* Action Toolbar */}
                   <div className="flex items-center gap-2">
                     {/* Copy */}
@@ -288,16 +254,6 @@ export const HadithSection: React.FC = () => {
                     >
                       {copiedId === activeHadith.id ? <Check className="w-5 h-5 text-emerald-500" /> : <Copy className="w-5 h-5" />}
                     </button>
-                    {/* Details / Commentary */}
-                    {activeHadith.commentary && (
-                      <button 
-                        onClick={() => setSelectedHadith(activeHadith)}
-                        className="p-2 text-text-secondary hover:text-primary hover:bg-primary/10 rounded-full transition-colors"
-                        title={isAr ? 'التفاصيل والشرح' : 'Details & Commentary'}
-                      >
-                        <Info className="w-5 h-5" />
-                      </button>
-                    )}
                     {/* Share */}
                     <button 
                       onClick={() => handleShare(activeHadith)}
@@ -380,23 +336,23 @@ export const HadithSection: React.FC = () => {
               className="w-full bg-background border border-border-custom rounded-xl p-3 text-text-primary focus:outline-none focus:border-primary appearance-none"
             >
               <option value="">{isAr ? 'جميع الكتب' : 'All Books'}</option>
-              {books.map(b => (
-                <option key={b} value={b}>{b}</option>
+              {BOOK_FACETS.map(b => (
+                <option key={b.id} value={b.id}>{b.label[settings.language]}</option>
               ))}
             </select>
           </div>
 
-          {/* Narrator Filter */}
+          {/* Topic Filter */}
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-text-secondary">{isAr ? 'الراوي' : 'Narrator'}</label>
+            <label className="text-sm font-semibold text-text-secondary">{isAr ? 'الموضوع' : 'Topic'}</label>
             <select 
-              value={selectedNarrator}
-              onChange={(e) => setSelectedNarrator(e.target.value)}
+              value={selectedTag}
+              onChange={(e) => setSelectedTag(e.target.value)}
               className="w-full bg-background border border-border-custom rounded-xl p-3 text-text-primary focus:outline-none focus:border-primary appearance-none"
             >
-              <option value="">{isAr ? 'جميع الرواة' : 'All Narrators'}</option>
-              {narrators.map(n => (
-                <option key={n} value={n}>{n}</option>
+              <option value="">{isAr ? 'جميع المواضيع' : 'All Topics'}</option>
+              {tags.map(t => (
+                <option key={t.id} value={t.id}>{t.title}</option>
               ))}
             </select>
           </div>
@@ -411,13 +367,13 @@ export const HadithSection: React.FC = () => {
               >
                 {isAr ? 'الكل' : 'All'}
               </button>
-              {grades.map(g => (
+              {GRADE_FACETS.map(g => (
                 <button 
-                  key={g}
-                  onClick={() => setSelectedGrade(g)}
-                  className={`py-2 px-3 rounded-lg border text-sm font-medium transition-colors ${selectedGrade === g ? 'bg-primary text-white border-primary' : 'bg-background text-text-secondary border-border-custom hover:border-primary/50'}`}
+                  key={g.id}
+                  onClick={() => setSelectedGrade(g.id)}
+                  className={`py-2 px-3 rounded-lg border text-sm font-medium transition-colors ${selectedGrade === g.id ? 'bg-primary text-white border-primary' : 'bg-background text-text-secondary border-border-custom hover:border-primary/50'}`}
                 >
-                  {g}
+                  {g.label[settings.language]}
                 </button>
               ))}
             </div>
@@ -433,126 +389,6 @@ export const HadithSection: React.FC = () => {
           </button>
         </div>
       </div>
-      
-      {/* Hadith Details Modal */}
-      {selectedHadith && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm transition-opacity">
-          <div className="bg-surface w-full max-w-2xl max-h-[90vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
-            
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-4 sm:p-6 border-b border-border-custom bg-background">
-              <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-                <Info className="w-5 h-5 text-primary" />
-                {isAr ? 'التفاصيل والشرح' : 'Details & Commentary'}
-              </h3>
-              <button 
-                onClick={() => setSelectedHadith(null)}
-                className="p-2 rounded-full hover:bg-border-custom text-text-secondary transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-4 sm:p-6 overflow-y-auto flex flex-col gap-8 custom-scrollbar">
-              
-              {/* Narrator & Book Metadata Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {selectedHadith.narratorProfile && (
-                  <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4">
-                    <h4 className="text-xs font-bold text-primary uppercase mb-3 flex items-center gap-1">
-                      <User className="w-4 h-4" />
-                      {isAr ? 'الراوي' : 'Narrator Profile'}
-                    </h4>
-                    <div className="space-y-2 text-sm text-text-secondary">
-                      <p><span className="font-semibold text-text-primary">{isAr ? 'الاسم:' : 'Name:'}</span> {selectedHadith.narratorProfile.fullName}</p>
-                      <p><span className="font-semibold text-text-primary">{isAr ? 'عدد الأحاديث:' : 'Narrations:'}</span> {selectedHadith.narratorProfile.totalNarrations}</p>
-                      <p><span className="font-semibold text-text-primary">{isAr ? 'سنة الوفاة:' : 'Died:'}</span> {selectedHadith.narratorProfile.deathYear}</p>
-                    </div>
-                  </div>
-                )}
-                
-                {selectedHadith.bookMetadata && (
-                  <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4">
-                    <h4 className="text-xs font-bold text-primary uppercase mb-3 flex items-center gap-1">
-                      <BookOpen className="w-4 h-4" />
-                      {isAr ? 'الكتاب' : 'Book Metadata'}
-                    </h4>
-                    <div className="space-y-2 text-sm text-text-secondary">
-                      <p><span className="font-semibold text-text-primary">{isAr ? 'المؤلف:' : 'Author:'}</span> {selectedHadith.bookMetadata.author}</p>
-                      <p><span className="font-semibold text-text-primary">{isAr ? 'عدد الأحاديث:' : 'Total Hadiths:'}</span> {selectedHadith.bookMetadata.totalCount}</p>
-                      <p><span className="font-semibold text-text-primary">{isAr ? 'التوثيق:' : 'Authenticity:'}</span> {selectedHadith.bookMetadata.authenticityNotes}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Commentary Section */}
-              {selectedHadith.commentary && (
-                <div className="flex flex-col gap-6">
-                  
-                  {/* Complex Terms */}
-                  {Object.keys(selectedHadith.commentary.complexTerms).length > 0 && (
-                    <div>
-                      <h4 className="text-sm font-bold text-text-primary mb-3 border-b border-border-custom pb-2">
-                        {isAr ? 'شرح المفردات' : 'Complex Terms'}
-                      </h4>
-                      <ul className="space-y-2">
-                        {Object.entries(selectedHadith.commentary.complexTerms).map(([term, meaning]) => (
-                          <li key={term} className="text-sm text-text-secondary flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2">
-                            <span className="font-bold text-primary arabic-text bg-primary/10 px-2 py-0.5 rounded shrink-0">{term}</span>
-                            <span>{meaning}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Key Lessons */}
-                  {selectedHadith.commentary.keyLessons.length > 0 && (
-                    <div>
-                      <h4 className="text-sm font-bold text-text-primary mb-3 border-b border-border-custom pb-2">
-                        {isAr ? 'الفوائد المستنبطة' : 'Key Lessons'}
-                      </h4>
-                      <ul className="list-disc list-inside space-y-1.5 text-sm text-text-secondary marker:text-primary">
-                        {selectedHadith.commentary.keyLessons.map((lesson, idx) => (
-                          <li key={idx}>{lesson}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Practical Applications */}
-                  {selectedHadith.commentary.practicalApplications.length > 0 && (
-                    <div>
-                      <h4 className="text-sm font-bold text-text-primary mb-3 border-b border-border-custom pb-2">
-                        {isAr ? 'التطبيقات العملية' : 'Practical Applications'}
-                      </h4>
-                      <ul className="list-disc list-inside space-y-1.5 text-sm text-text-secondary marker:text-primary">
-                        {selectedHadith.commentary.practicalApplications.map((app, idx) => (
-                          <li key={idx}>{app}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                </div>
-              )}
-            </div>
-            
-            {/* Modal Footer */}
-            <div className="p-4 sm:p-6 border-t border-border-custom bg-background mt-auto flex justify-end">
-              <button 
-                onClick={() => setSelectedHadith(null)}
-                className="px-6 py-2 bg-primary text-white font-bold rounded-xl shadow-md hover:bg-primary-hover transition-colors"
-              >
-                {isAr ? 'إغلاق' : 'Close'}
-              </button>
-            </div>
-            
-          </div>
-        </div>
-      )}
     </div>
   );
 };

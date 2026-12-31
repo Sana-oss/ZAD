@@ -1,6 +1,10 @@
 import { QURAN_SURAS } from '../data/quran';
 import { JUZ_INFO } from '../data/juzMapping';
 import { everyAyahVerseUrl } from './quranAudio';
+import { readCache, writeCache } from './content/contentCache';
+
+// Arabic text, pages, juz and audio come from api.quran.com. Translations and
+// tafsirs come from QuranEnc, see ./content/QuranEncProvider.ts.
 
 const QURAN_SURAH_NAMES_AR: Record<number, string> = {
   1: 'الفاتحة', 2: 'البقرة', 3: 'آل عمران', 4: 'النساء', 5: 'المائدة', 6: 'الأنعام', 7: 'الأعراف',
@@ -42,7 +46,6 @@ export interface QuranVerse {
   verseNumber: number;
   verseKey: string;
   textUthmani: string;
-  translationText?: string;
   audioUrl?: string;
   pageNumber?: number;
   juzNumber?: number;
@@ -52,15 +55,9 @@ export interface QuranChapterDetail extends QuranChapter {
   pages: number[];
 }
 
-export interface TafsirData {
-  resourceId: number;
-  text: string;
-}
-
 export interface QuranSearchResult {
   verseKey: string;
   textUthmani: string;
-  translationText: string;
 }
 
 export interface JuzItem {
@@ -79,48 +76,43 @@ export interface PageInfo {
 export interface IQuranProvider {
   getChapters(): Promise<QuranChapter[]>;
   getChapterDetails(chapterId: number): Promise<QuranChapterDetail>;
-  getVerses(chapterId: number, translationId?: number): Promise<QuranVerse[]>;
-  getTafsir(chapterId: number, verseNumber: number, tafsirId?: number): Promise<TafsirData>;
+  getVerses(chapterId: number): Promise<QuranVerse[]>;
   getChapterAudio(chapterId: number, reciterId?: number): Promise<string>;
   searchQuran(query: string): Promise<QuranSearchResult[]>;
   getJuzs(): Promise<JuzItem[]>;
-  getJuzVerses(juzNumber: number, translationId?: number): Promise<QuranVerse[]>;
-  getPageVerses(pageNumber: number, translationId?: number): Promise<QuranVerse[]>;
+  getJuzVerses(juzNumber: number): Promise<QuranVerse[]>;
+  getPageVerses(pageNumber: number): Promise<QuranVerse[]>;
 }
 
-// Simple In-Memory / LocalStorage Cache
-class QuranCache {
-  // v2: bumped to invalidate old cached verse text that had tatweel stripped
-  // (was causing broken glyph shaping) — forces a fresh fetch after the fix.
-  private static PREFIX = 'quran_cache_v2_';
+const CACHE_DURATION = 24 * 60 * 60 * 1000;
+const cacheName = (key: string) => `quran-com/${key}`;
 
-  static get<T>(key: string): T | null {
-    try {
-      const cached = localStorage.getItem(this.PREFIX + key);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        // Expire cache after 1 day (86400000ms) to ensure fresh data
-        if (Date.now() - parsed.timestamp < 86400000) {
-          return parsed.data as T;
-        }
-        localStorage.removeItem(this.PREFIX + key);
-      }
-    } catch (e) {
-      console.warn('Cache read error:', e);
-    }
-    return null;
+/**
+ * Returns the saved copy for a day, then asks the network again. Without a
+ * connection the saved copy keeps working however old it is, so everything the
+ * user has opened once can be read offline.
+ */
+async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const saved = await readCache<T>(cacheName(key));
+  if (saved && Date.now() - saved.savedAt < CACHE_DURATION) return saved.data;
+  try {
+    const data = await load();
+    void writeCache(cacheName(key), data);
+    return data;
+  } catch (err) {
+    if (saved) return saved.data;
+    throw err;
   }
+}
 
-  static set<T>(key: string, data: T): void {
-    try {
-      const payload = {
-        timestamp: Date.now(),
-        data
-      };
-      localStorage.setItem(this.PREFIX + key, JSON.stringify(payload));
-    } catch (e) {
-      console.warn('Cache write error:', e);
+/** Older versions kept these responses in localStorage, next to the settings. */
+export function removeLegacyQuranCache(): void {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('quran_cache_')) localStorage.removeItem(key);
     }
+  } catch {
+    // storage unavailable: nothing to clean
   }
 }
 
@@ -129,11 +121,7 @@ export class QuranComProvider implements IQuranProvider {
   private baseUrl = 'https://api.quran.com/api/v4';
 
   async getChapters(): Promise<QuranChapter[]> {
-    const cacheKey = 'chapters';
-    const cached = QuranCache.get<QuranChapter[]>(cacheKey);
-    if (cached) return cached;
-
-    try {
+    return cached<QuranChapter[]>('chapters', async () => {
       const res = await fetch(`${this.baseUrl}/chapters?language=ar`);
       if (!res.ok) throw new Error('Failed to fetch chapters');
       const data = await res.json();
@@ -150,21 +138,12 @@ export class QuranComProvider implements IQuranProvider {
         translatedName: ch.translated_name?.name || ch.name_simple,
         pages: ch.pages,
       }));
-
-      QuranCache.set(cacheKey, chapters);
       return chapters;
-    } catch (err) {
-      console.error('Quran.com API Error fetching chapters, falling back:', err);
-      throw err;
-    }
+    });
   }
 
   async getChapterDetails(chapterId: number): Promise<QuranChapterDetail> {
-    const cacheKey = `chapter_detail_${chapterId}`;
-    const cached = QuranCache.get<QuranChapterDetail>(cacheKey);
-    if (cached) return cached;
-
-    try {
+    return cached<QuranChapterDetail>(`chapter_detail_${chapterId}`, async () => {
       const res = await fetch(`${this.baseUrl}/chapters/${chapterId}?language=ar`);
       if (!res.ok) throw new Error('Failed to fetch chapter details');
       const data = await res.json();
@@ -182,25 +161,16 @@ export class QuranComProvider implements IQuranProvider {
         translatedName: ch.translated_name?.name || ch.name_simple,
         pages: ch.pages || [1, 1],
       };
-
-      QuranCache.set(cacheKey, detail);
       return detail;
-    } catch (err) {
-      console.error(`Quran.com API Error fetching chapter ${chapterId} details, falling back:`, err);
-      throw err;
-    }
+    });
   }
 
-  async getVerses(chapterId: number, translationId = 131): Promise<QuranVerse[]> {
-    const cacheKey = `verses_v2_${chapterId}_trans_${translationId}`;
-    const cached = QuranCache.get<QuranVerse[]>(cacheKey);
-    if (cached) return cached;
-
-    try {
-      // Fetch text_qpc_hafs and translations from Quran.com
+  async getVerses(chapterId: number): Promise<QuranVerse[]> {
+    return cached<QuranVerse[]>(`verses_${chapterId}`, async () => {
+      // Fetch text_qpc_hafs from Quran.com
       // Setting per_page to 300 to fetch all verses of any surah in a single request (longest is Al-Baqarah with 286 verses)
       const res = await fetch(
-        `${this.baseUrl}/verses/by_chapter/${chapterId}?language=ar&words=false&translations=${translationId}&fields=text_qpc_hafs&per_page=300`
+        `${this.baseUrl}/verses/by_chapter/${chapterId}?language=ar&words=false&fields=text_qpc_hafs&per_page=300`
       );
       if (!res.ok) throw new Error('Failed to fetch verses');
       const data = await res.json();
@@ -226,70 +196,28 @@ export class QuranComProvider implements IQuranProvider {
           verseNumber: v.verse_number,
           verseKey: v.verse_key,
           textUthmani: cleanText,
-          translationText: v.translations?.[0]?.text || '',
           audioUrl: everyAyahVerseUrl(chapterId, v.verse_number),
           pageNumber: v.page_number,
           juzNumber: v.juz_number,
         };
       });
-
-      QuranCache.set(cacheKey, verses);
       return verses;
-    } catch (err) {
-      console.error(`Quran.com API Error fetching verses for chapter ${chapterId}, falling back:`, err);
-      throw err;
-    }
-  }
-
-  async getTafsir(chapterId: number, verseNumber: number, tafsirId = 169): Promise<TafsirData> {
-    // 169 is Tafsir Al-Saddi (Arabic) or Tafsir Ibn Kathir
-    const cacheKey = `tafsir_${chapterId}_${verseNumber}_${tafsirId}`;
-    const cached = QuranCache.get<TafsirData>(cacheKey);
-    if (cached) return cached;
-
-    try {
-      const res = await fetch(`${this.baseUrl}/tafsirs/${tafsirId}/by_ayah/${chapterId}:${verseNumber}`);
-      if (!res.ok) throw new Error('Failed to fetch tafsir');
-      const data = await res.json();
-
-      const tafsir: TafsirData = {
-        resourceId: tafsirId,
-        text: data.tafsir?.text || 'التفسير غير متوفر حالياً.',
-      };
-
-      QuranCache.set(cacheKey, tafsir);
-      return tafsir;
-    } catch (err) {
-      console.error(`Quran.com API Error fetching tafsir for ${chapterId}:${verseNumber}:`, err);
-      throw err;
-    }
+    });
   }
 
   async getChapterAudio(chapterId: number, reciterId = 7): Promise<string> {
-    const cacheKey = `audio_chapter_${chapterId}_reciter_${reciterId}`;
-    const cached = QuranCache.get<string>(cacheKey);
-    if (cached) return cached;
-
-    try {
+    return cached<string>(`audio_chapter_${chapterId}_reciter_${reciterId}`, async () => {
       const res = await fetch(`${this.baseUrl}/chapter_recitations/${reciterId}/${chapterId}`);
       if (!res.ok) throw new Error('Failed to fetch chapter audio');
       const data = await res.json();
-      const audioUrl = data.audio_file?.audio_url || '';
-
-      if (audioUrl) QuranCache.set(cacheKey, audioUrl);
+      const audioUrl = data.audio_file?.audio_url;
+      if (!audioUrl) throw new Error('No chapter audio');
       return audioUrl;
-    } catch (err) {
-      console.error(`Quran.com API Error fetching audio for chapter ${chapterId}, falling back:`, err);
-      throw err;
-    }
+    });
   }
 
   async searchQuran(query: string): Promise<QuranSearchResult[]> {
-    const cacheKey = `search_v2_${encodeURIComponent(query)}`;
-    const cached = QuranCache.get<QuranSearchResult[]>(cacheKey);
-    if (cached) return cached;
-
-    try {
+    return cached<QuranSearchResult[]>(`search_v2_${encodeURIComponent(query)}`, async () => {
       const res = await fetch(`${this.baseUrl}/search?q=${encodeURIComponent(query)}&size=20`);
       if (!res.ok) throw new Error('Failed to search Quran');
       const data = await res.json();
@@ -297,23 +225,13 @@ export class QuranComProvider implements IQuranProvider {
       const results: QuranSearchResult[] = (data.search?.results || []).map((r: any) => ({
         verseKey: r.verse_key,
         textUthmani: r.text || '',
-        translationText: r.translations?.[0]?.text || '',
       }));
-
-      QuranCache.set(cacheKey, results);
       return results;
-    } catch (err) {
-      console.error('Quran.com API Error searching Quran:', err);
-      throw err;
-    }
+    });
   }
 
   async getJuzs(): Promise<JuzItem[]> {
-    const cacheKey = 'juzs';
-    const cached = QuranCache.get<JuzItem[]>(cacheKey);
-    if (cached) return cached;
-
-    try {
+    return cached<JuzItem[]>('juzs', async () => {
       const res = await fetch(`${this.baseUrl}/juzs?language=ar`);
       if (!res.ok) throw new Error('Failed to fetch juzs');
       const data = await res.json();
@@ -342,23 +260,14 @@ export class QuranComProvider implements IQuranProvider {
           j.surahNameAr = staticJuz.surahNameAr;
         }
       }
-
-      QuranCache.set(cacheKey, juzs);
       return juzs;
-    } catch (err) {
-      console.error('Quran.com API Error fetching juzs:', err);
-      throw err;
-    }
+    });
   }
 
-  async getJuzVerses(juzNumber: number, translationId = 131): Promise<QuranVerse[]> {
-    const cacheKey = `juz_${juzNumber}_verses_trans_${translationId}`;
-    const cached = QuranCache.get<QuranVerse[]>(cacheKey);
-    if (cached) return cached;
-
-    try {
+  async getJuzVerses(juzNumber: number): Promise<QuranVerse[]> {
+    return cached<QuranVerse[]>(`juz_${juzNumber}`, async () => {
       const res = await fetch(
-        `${this.baseUrl}/verses/by_juz/${juzNumber}?language=ar&words=false&translations=${translationId}&fields=text_qpc_hafs&per_page=600`
+        `${this.baseUrl}/verses/by_juz/${juzNumber}?language=ar&words=false&fields=text_qpc_hafs&per_page=600`
       );
       if (!res.ok) throw new Error('Failed to fetch juz verses');
       const data = await res.json();
@@ -373,7 +282,6 @@ export class QuranComProvider implements IQuranProvider {
           verseNumber: v.verse_number,
           verseKey: v.verse_key,
           textUthmani: cleanText,
-          translationText: v.translations?.[0]?.text || '',
           audioUrl: everyAyahVerseUrl(
             Number(v.verse_key.split(':')[0]),
             Number(v.verse_key.split(':')[1])
@@ -382,23 +290,14 @@ export class QuranComProvider implements IQuranProvider {
           juzNumber: v.juz_number,
         };
       });
-
-      QuranCache.set(cacheKey, verses);
       return verses;
-    } catch (err) {
-      console.error(`Quran.com API Error fetching juz ${juzNumber} verses:`, err);
-      throw err;
-    }
+    });
   }
 
-  async getPageVerses(pageNumber: number, translationId = 131): Promise<QuranVerse[]> {
-    const cacheKey = `page_${pageNumber}_verses_trans_${translationId}`;
-    const cached = QuranCache.get<QuranVerse[]>(cacheKey);
-    if (cached) return cached;
-
-    try {
+  async getPageVerses(pageNumber: number): Promise<QuranVerse[]> {
+    return cached<QuranVerse[]>(`page_${pageNumber}`, async () => {
       const res = await fetch(
-        `${this.baseUrl}/verses/by_page/${pageNumber}?language=ar&words=false&translations=${translationId}&fields=text_qpc_hafs&per_page=100`
+        `${this.baseUrl}/verses/by_page/${pageNumber}?language=ar&words=false&fields=text_qpc_hafs&per_page=100`
       );
       if (!res.ok) throw new Error('Failed to fetch page verses');
       const data = await res.json();
@@ -413,7 +312,6 @@ export class QuranComProvider implements IQuranProvider {
           verseNumber: v.verse_number,
           verseKey: v.verse_key,
           textUthmani: cleanText,
-          translationText: v.translations?.[0]?.text || '',
           audioUrl: everyAyahVerseUrl(
             Number(v.verse_key.split(':')[0]),
             Number(v.verse_key.split(':')[1])
@@ -422,13 +320,8 @@ export class QuranComProvider implements IQuranProvider {
           juzNumber: v.juz_number,
         };
       });
-
-      QuranCache.set(cacheKey, verses);
       return verses;
-    } catch (err) {
-      console.error(`Quran.com API Error fetching page ${pageNumber} verses:`, err);
-      throw err;
-    }
+    });
   }
 }
 
@@ -473,16 +366,8 @@ export class LocalQuranProvider implements IQuranProvider {
       verseNumber: v.number,
       verseKey: `${chapterId}:${v.number}`,
       textUthmani: v.text,
-      translationText: 'Translation offline placeholder.',
       audioUrl: everyAyahVerseUrl(chapterId, v.number),
     }));
-  }
-
-  async getTafsir(chapterId: number, verseNumber: number): Promise<TafsirData> {
-    return {
-      resourceId: 169,
-      text: 'التفسير غير متوفر في وضع عدم الاتصال بالشبكة (Offline).',
-    };
   }
 
   async getChapterAudio(chapterId: number, reciterId?: number): Promise<string> {
@@ -499,7 +384,6 @@ export class LocalQuranProvider implements IQuranProvider {
           results.push({
             verseKey: `${s.number}:${v.number}`,
             textUthmani: v.text,
-            translationText: `Sura ${s.englishName}, Verse ${v.number}`,
           });
         }
       }
@@ -535,7 +419,6 @@ export class LocalQuranProvider implements IQuranProvider {
             verseNumber: verseData.number,
             verseKey: `${s}:${verseData.number}`,
             textUthmani: verseData.text,
-            translationText: '',
             audioUrl: everyAyahVerseUrl(s, verseData.number),
             pageNumber: 0,
             juzNumber,
@@ -560,7 +443,6 @@ export class LocalQuranProvider implements IQuranProvider {
         verseNumber: vv.number,
         verseKey: `${location.surah}:${vv.number}`,
         textUthmani: vv.text,
-        translationText: '',
         audioUrl: everyAyahVerseUrl(location.surah, vv.number),
         pageNumber,
         juzNumber: 0,
@@ -600,23 +482,13 @@ export class QuranService {
     }
   }
 
-  async getVerses(chapterId: number, translationId?: number): Promise<QuranVerse[]> {
+  async getVerses(chapterId: number): Promise<QuranVerse[]> {
     try {
-      return await this.provider.getVerses(chapterId, translationId);
+      return await this.provider.getVerses(chapterId);
     } catch (e) {
       console.warn(`Switching to LocalQuranProvider fallback for chapter ${chapterId} verses`);
       const fallback = new LocalQuranProvider();
       return await fallback.getVerses(chapterId);
-    }
-  }
-
-  async getTafsir(chapterId: number, verseNumber: number, tafsirId?: number): Promise<TafsirData> {
-    try {
-      return await this.provider.getTafsir(chapterId, verseNumber, tafsirId);
-    } catch (e) {
-      console.warn(`Switching to LocalQuranProvider fallback for tafsir ${chapterId}:${verseNumber}`);
-      const fallback = new LocalQuranProvider();
-      return await fallback.getTafsir(chapterId, verseNumber);
     }
   }
 
@@ -650,9 +522,9 @@ export class QuranService {
     }
   }
 
-  async getJuzVerses(juzNumber: number, translationId?: number): Promise<QuranVerse[]> {
+  async getJuzVerses(juzNumber: number): Promise<QuranVerse[]> {
     try {
-      return await this.provider.getJuzVerses(juzNumber, translationId);
+      return await this.provider.getJuzVerses(juzNumber);
     } catch (e) {
       console.warn(`Switching to LocalQuranProvider fallback for juz ${juzNumber} verses`);
       const fallback = new LocalQuranProvider();
@@ -660,9 +532,9 @@ export class QuranService {
     }
   }
 
-  async getPageVerses(pageNumber: number, translationId?: number): Promise<QuranVerse[]> {
+  async getPageVerses(pageNumber: number): Promise<QuranVerse[]> {
     try {
-      return await this.provider.getPageVerses(pageNumber, translationId);
+      return await this.provider.getPageVerses(pageNumber);
     } catch (e) {
       console.warn(`Switching to LocalQuranProvider fallback for page ${pageNumber} verses`);
       const fallback = new LocalQuranProvider();

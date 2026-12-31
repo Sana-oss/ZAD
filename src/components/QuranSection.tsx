@@ -22,7 +22,10 @@ import {
   X,
   Play
 } from 'lucide-react';
-import { quranService, QuranChapter, QuranVerse, QuranSearchResult, TafsirData, JuzItem } from '../services/quranService';
+import { quranService, QuranChapter, QuranVerse, QuranSearchResult, JuzItem } from '../services/quranService';
+import { quranEncProvider } from '../services/content/QuranEncProvider';
+import { useQuranText } from '../hooks/useQuranText';
+import { QuranText } from './content/QuranText';
 import { versesLabelAr } from '../utils/arabicPlural';
 import { JUZ_INFO, TOTAL_PAGES } from '../data/juzMapping';
 
@@ -302,10 +305,18 @@ export const QuranSection: React.FC = () => {
 
   // Active Tafsir State
   const [activeTafsirVerse, setActiveTafsirVerse] = useState<QuranVerse | null>(null);
-  const [tafsirData, setTafsirData] = useState<TafsirData | null>(null);
-  const [loadingTafsir, setLoadingTafsir] = useState(false);
 
   const isAr = settings.language === 'ar';
+
+  // Published texts from QuranEnc, loaded only once they are shown.
+  const translation = useQuranText(
+    quranEncProvider.resolveKey('translation', settings.quranTranslation),
+    showTranslation && readingMode === 'verse',
+  );
+  const tafsir = useQuranText(
+    quranEncProvider.resolveKey('tafsir', settings.quranTafsir),
+    activeTafsirVerse !== null,
+  );
 
   // 1. Fetch Chapters list on Mount
   useEffect(() => {
@@ -356,7 +367,6 @@ export const QuranSection: React.FC = () => {
     const fetchVerses = async () => {
       setLoadingVerses(true);
       setActiveTafsirVerse(null);
-      setTafsirData(null);
       try {
         let data: QuranVerse[];
         if (viewMode === 'juz') {
@@ -429,22 +439,6 @@ export const QuranSection: React.FC = () => {
       }
     });
     setTimeout(() => setIsSavedProgress(false), 2000);
-  };
-
-  // 5. Fetch Tafsir for a specific verse
-  const handleViewTafsir = async (verse: QuranVerse) => {
-    setActiveTafsirVerse(verse);
-    setLoadingTafsir(true);
-    setTafsirData(null);
-    try {
-      const tafsirId = isAr ? 14 : 169; // 14 for Arabic Ibn Kathir, 169 for English Ibn Kathir
-      const data = await quranService.getTafsir(selectedSurahNum, verse.verseNumber, tafsirId);
-      setTafsirData(data);
-    } catch (err) {
-      console.error('Tafsir loading failed', err);
-    } finally {
-      setLoadingTafsir(false);
-    }
   };
 
   // 6. Play individual verse audio
@@ -831,7 +825,7 @@ createPortal(<>
               <div className="w-full max-w-[950px] mx-auto flex flex-col divide-y divide-border-custom/30" id="mushaf-verses-stacked">
                 {verses.map((v) => {
                   const isPlaying = playingAudio && playingAudio.id === `quran_v_${selectedSurahNum}_${v.verseNumber}`;
-                  const isSelectedForTafsir = activeTafsirVerse?.verseNumber === v.verseNumber;
+                  const isSelectedForTafsir = activeTafsirVerse?.verseKey === v.verseKey;
                   const isHovered = hoveredVerseNumber === v.verseNumber;
                   const isActive = activeVerseNumber === v.verseNumber;
 
@@ -889,13 +883,13 @@ createPortal(<>
 
                           {/* Tafsir Details trigger */}
                           <button
-                            onClick={() => handleViewTafsir(v)}
+                            onClick={() => setActiveTafsirVerse(v)}
                             className={`flex items-center gap-1.5 p-2 px-3 rounded-full border transition-colors cursor-pointer ${
                               isSelectedForTafsir
                                 ? 'bg-primary text-white border-primary shadow-sm'
                                 : 'bg-surface border-border-custom text-text-secondary hover:text-primary hover:bg-primary/5'
                             }`}
-                            title="تفسير الآية (ابن كثير)"
+                            title={isAr ? 'تفسير الآية' : 'Tafsir of the verse'}
                             id={`btn-tafsir-${v.verseNumber}`}
                           >
                             <BookText className="h-3.5 w-3.5" />
@@ -964,11 +958,9 @@ createPortal(<>
                       </div>
 
                       {/* Translation row */}
-                      {showTranslation && v.translationText && (
-                        <div className="pt-1 text-left animate-fade-in" id={`verse-translation-${v.verseNumber}`}>
-                          <p className="text-sm text-text-secondary leading-relaxed font-sans text-left pr-4">
-                            {v.translationText}
-                          </p>
+                      {showTranslation && (
+                        <div className="pt-1 animate-fade-in" id={`verse-translation-${v.verseNumber}`} onClick={(e) => e.stopPropagation()}>
+                          <QuranText kind="translation" source={translation} sura={verseSurahOf(v)} aya={v.verseNumber} />
                         </div>
                       )}
 
@@ -980,20 +972,11 @@ createPortal(<>
                               onClick={() => setActiveTafsirVerse(null)}
                               className="text-xs font-bold text-red-500 hover:underline cursor-pointer"
                             >
-                              إغلاق التفسير ×
+                              {isAr ? 'إغلاق التفسير ×' : 'Close tafsir ×'}
                             </button>
-                            <span className="arabic-text text-xs font-bold text-primary">تفسير ابن كثير</span>
+                            <span className="arabic-text text-xs font-bold text-primary">{isAr ? 'التفسير' : 'Tafsir (in Arabic)'}</span>
                           </div>
-                          {loadingTafsir ? (
-                            <div className="flex items-center justify-center py-4">
-                              <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-primary" />
-                            </div>
-                          ) : (
-                            <div 
-                              className="arabic-text text-sm font-semibold text-text-primary leading-relaxed [&>p]:mb-2 [&>p:last-child]:mb-0 text-right"
-                              dangerouslySetInnerHTML={{ __html: tafsirData?.text || '' }}
-                            />
-                          )}
+                          <QuranText kind="tafsir" source={tafsir} sura={verseSurahOf(v)} aya={v.verseNumber} />
                         </div>
                       )}
 
@@ -1018,7 +1001,7 @@ createPortal(<>
                 >
                   {verses.map((v, idx) => {
                     const isPlaying = playingAudio && playingAudio.id === `quran_v_${selectedSurahNum}_${v.verseNumber}`;
-                    const isSelectedForTafsir = activeTafsirVerse?.verseNumber === v.verseNumber;
+                    const isSelectedForTafsir = activeTafsirVerse?.verseKey === v.verseKey;
                     const isHovered = hoveredVerseNumber === v.verseNumber;
                     const isActive = activeVerseNumber === v.verseNumber;
                     const prevPage = idx > 0 ? verses[idx - 1].pageNumber : undefined;
@@ -1091,7 +1074,7 @@ createPortal(<>
                           
                           {/* Tafsir Button */}
                           <button
-                            onClick={() => handleViewTafsir(v)}
+                            onClick={() => setActiveTafsirVerse(v)}
                             className={`flex items-center gap-1 p-1.5 px-2.5 rounded-full hover:bg-primary/10 transition-colors cursor-pointer ${
                               isSelectedForTafsir ? 'text-primary bg-primary/10 font-bold' : 'text-text-secondary hover:text-primary'
                             }`}
@@ -1150,22 +1133,13 @@ createPortal(<>
                         onClick={() => setActiveTafsirVerse(null)}
                         className="text-xs font-bold text-red-500 hover:underline cursor-pointer"
                       >
-                        إغلاق التفسير ×
+                        {isAr ? 'إغلاق التفسير ×' : 'Close tafsir ×'}
                       </button>
                       <span className="arabic-text text-xs font-bold text-primary">
-                        تفسير ابن كثير (الآية {activeTafsirVerse.verseNumber})
+                        {isAr ? 'التفسير، الآية' : 'Tafsir (in Arabic), verse'} {activeTafsirVerse.verseNumber}
                       </span>
                     </div>
-                    {loadingTafsir ? (
-                      <div className="flex items-center justify-center py-4">
-                        <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-primary" />
-                      </div>
-                    ) : (
-                      <div 
-                        className="arabic-text text-sm font-semibold text-text-primary leading-relaxed [&>p]:mb-2 [&>p:last-child]:mb-0 text-right"
-                        dangerouslySetInnerHTML={{ __html: tafsirData?.text || '' }}
-                      />
-                    )}
+                    <QuranText kind="tafsir" source={tafsir} sura={verseSurahOf(activeTafsirVerse)} aya={activeTafsirVerse.verseNumber} />
                   </div>
                 )}
               </div>

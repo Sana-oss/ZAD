@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Share2, Copy, Check, Bookmark, Heart } from 'lucide-react';
 import { getDailyQuote } from '../data/dailyQuotes';
+import { quranEncProvider } from '../services/content/QuranEncProvider';
+import { sourceLine } from '../services/content/attribution';
+import { useQuranText } from '../hooks/useQuranText';
+import { QuranText } from './content/QuranText';
 
 export const AyaCard: React.FC = () => {
   const { settings } = useApp();
@@ -10,12 +14,28 @@ export const AyaCard: React.FC = () => {
 
   const todayQuote = getDailyQuote();
   const isAr = settings.language === 'ar';
-  const ayaText = isAr ? todayQuote.textAr : todayQuote.textEn;
+  const translation = useQuranText(
+    quranEncProvider.resolveKey('translation', settings.quranTranslation),
+    !isAr,
+  );
   const surahInfo = isAr ? todayQuote.surahAr : todayQuote.surahEn;
+
+  /** The verse and, in English, its full published translation with the source. */
+  const getText = () => {
+    const entry = isAr ? null : translation.getEntry(todayQuote.surah, todayQuote.ayah);
+    const verse = `"${todayQuote.textAr}" [${surahInfo}]`;
+    if (!entry) return verse;
+    const { attribution: a } = entry;
+    return [
+      verse,
+      [entry.text, entry.footnotes].filter(Boolean).join('\n\n'),
+      `${a.translationName?.en}, version ${a.version}. ${a.publisher?.en}\n${sourceLine(a, 'en')}\n${a.sourceUrl}`,
+    ].join('\n\n');
+  };
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(`"${ayaText}" [${surahInfo}]`);
+      await navigator.clipboard.writeText(getText());
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
@@ -27,7 +47,7 @@ export const AyaCard: React.FC = () => {
     if (navigator.share) {
       navigator.share({
         title: 'آية اليوم من زاد',
-        text: `"${ayaText}" [${surahInfo}]`,
+        text: getText(),
         url: window.location.href,
       }).catch(console.error);
     } else {
@@ -54,14 +74,22 @@ export const AyaCard: React.FC = () => {
         className="quran-text my-6 text-xl sm:text-2xl md:text-3xl leading-relaxed text-white"
         style={{ textShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
         id="aya-verse-text"
+        dir="rtl"
+        lang="ar"
       >
-        "{ayaText}"
+        "{todayQuote.textAr}"
       </p>
 
       {/* Surah Reference */}
       <p className="arabic-text text-sm font-medium text-white/80 mb-6" id="aya-reference">
         {surahInfo}
       </p>
+
+      {!isAr && (
+        <div className="mb-6 rounded-2xl bg-surface p-4 text-text-primary" id="aya-translation">
+          <QuranText kind="translation" source={translation} sura={todayQuote.surah} aya={todayQuote.ayah} />
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="flex items-center justify-center gap-3 sm:gap-4" id="aya-actions">

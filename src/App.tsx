@@ -12,6 +12,7 @@ import { QuranSection } from './components/QuranSection';
 import { HadithSection } from './components/HadithSection';
 import { PrayerTimesCard } from './components/PrayerTimesCard';
 import { SettingsSection } from './components/SettingsSection';
+import { ContentSources } from './components/content/ContentSources';
 import { Footer } from './components/Footer';
 import { AudioPlayer } from './components/AudioPlayer';
 import { useAdhanScheduler } from './hooks/useAdhanScheduler';
@@ -55,6 +56,8 @@ const AppContent: React.FC = () => {
         );
       case 'settings':
         return <SettingsSection />;
+      case 'sources':
+        return <ContentSources />;
       default:
         return <HomeSection />;
     }

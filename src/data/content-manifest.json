@@ -1,0 +1,347 @@
+{
+  "quran": [
+    {
+      "key": "english_saheeh",
+      "kind": "translation",
+      "language": "en",
+      "direction": "ltr",
+      "name": {
+        "ar": "الترجمة الإنجليزية - مركز نور إنترناشونال",
+        "en": "English Translation - Noor International Center"
+      },
+      "publisher": {
+        "ar": "صادرة عن مركز نور إنترناشونال.",
+        "en": "Issued by Noor International Center."
+      },
+      "version": "1.1.2",
+      "lastUpdate": "2025-06-24T13:37:27.000Z",
+      "fetchedAt": "2026-12-31T18:24:57.535Z",
+      "sourceUrl": "https://quranenc.com/en/browse/english_saheeh",
+      "file": {
+        "path": "quran/english_saheeh.json",
+        "sha256": "be071895b0642f2f7b0c4e232a3a37595278a93d28ce636de0e6471f7ed1204a"
+      }
+    },
+    {
+      "key": "english_rwwad",
+      "kind": "translation",
+      "language": "en",
+      "direction": "ltr",
+      "name": {
+        "ar": "الترجمة الإنجليزية - مركز رواد الترجمة",
+        "en": "English Translation - Rowwad Translation Center"
+      },
+      "publisher": {
+        "ar": "ترجمها فريق مركز رواد الترجمة بالتعاون مع جمعية الدعوة بالربوة وجمعية خدمة المحتوى الإسلامي باللغات وموقع IslamHouse.com.",
+        "en": "Translated by the team of the Rowwad Translation Center, in cooperation with the Rabwah Dawah Association, the Islamic Content Service Association in Languages, and the IslamHouse.com website."
+      },
+      "version": "1.0.22",
+      "lastUpdate": "2026-12-09T12:13:22.000Z",
+      "fetchedAt": "2026-12-31T18:24:59.403Z",
+      "sourceUrl": "https://quranenc.com/en/browse/english_rwwad",
+      "file": {
+        "path": "quran/english_rwwad.json",
+        "sha256": "99f12f99242321f96a696123cb4fbc51375c0f55a2a9f673b73975895eb218b4"
+      }
+    },
+    {
+      "key": "arabic_moyassar",
+      "kind": "tafsir",
+      "language": "ar",
+      "direction": "rtl",
+      "name": {
+        "ar": "اللغة العربية - التفسير الميسر",
+        "en": "Arabic Language - At-Tafsir Al-Muyassar"
+      },
+      "publisher": {
+        "ar": "صادر عن مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة.",
+        "en": "Issued by the King Fahd Complex for Printing the Holy Quran in Madinah"
+      },
+      "version": "1.0.1",
+      "lastUpdate": "2026-11-09T12:54:12.000Z",
+      "fetchedAt": "2026-12-31T18:25:01.804Z",
+      "sourceUrl": "https://quranenc.com/en/browse/arabic_moyassar",
+      "file": {
+        "path": "quran/arabic_moyassar.json",
+        "sha256": "d69d2a03bf449a0c9ad6cad6b10a356b9074d44241eaf3e8a9c4bae85d8bb755"
+      }
+    },
+    {
+      "key": "arabic_seraj",
+      "kind": "tafsir",
+      "language": "ar",
+      "direction": "rtl",
+      "name": {
+        "ar": "اللغة العربية - معاني الكلمات",
+        "en": "Arabic Language - Meanings of Words"
+      },
+      "publisher": {
+        "ar": "من كتاب السراج في بيان غريب القرآن.",
+        "en": "From the book \"As-Siraj fi Bayan Gharib Al-Quran\"."
+      },
+      "version": "1.0.1",
+      "lastUpdate": "2026-12-19T12:11:01.000Z",
+      "fetchedAt": "2026-12-31T18:25:04.187Z",
+      "sourceUrl": "https://quranenc.com/en/browse/arabic_seraj",
+      "file": {
+        "path": "quran/arabic_seraj.json",
+        "sha256": "675dc28a572b761bf651edd4af9fbdfe408d01d51eaeb9bec6804e907ffa8ade"
+      }
+    }
+  ],
+  "hadith": {
+    "chunks": 28,
+    "categories": {
+      "path": "hadith/categories.json",
+      "sha256": "6963dc9388a74b188a55d70f0e45e00a3f1283c12863f77044e68b29d872220b"
+    },
+    "languages": {
+      "ar": {
+        "language": "ar",
+        "direction": "rtl",
+        "version": "1.9.0",
+        "lastUpdate": "2026-12-23 00:00:55",
+        "fetchedAt": "2026-12-31T18:25:06.214Z",
+        "count": 3582,
+        "sourceUrl": "https://hadeethenc.com/ar/home",
+        "files": [
+          {
+            "path": "hadith/ar/00.json",
+            "sha256": "ec8638a79e06ba4a4ffef2a39f87ddca7c068acc29b9ef556349457a62439c4d"
+          },
+          {
+            "path": "hadith/ar/01.json",
+            "sha256": "6ab42e49d09e09507cd31426f3c7a758f7623d8087095f7cc6a5fd32a9fddeb2"
+          },
+          {
+            "path": "hadith/ar/02.json",
+            "sha256": "0425306f9093f088c58481fa528de9d7b8dc8ca61e8fe1bb92b9a9e26429d45e"
+          },
+          {
+            "path": "hadith/ar/03.json",
+            "sha256": "c6ac254167da6eaae395be55a7d4a3fcb94fda450c781cd596cd9f594b1717a8"
+          },
+          {
+            "path": "hadith/ar/04.json",
+            "sha256": "ba750ed428621f47b5987fd517d7c7eb69965c710644ee311c00a7c505547607"
+          },
+          {
+            "path": "hadith/ar/05.json",
+            "sha256": "030674112a3ef0f66fe0dad2a62e6505e54e929c2946d083af237a22fd9c2ed0"
+          },
+          {
+            "path": "hadith/ar/06.json",
+            "sha256": "68878b53e60187800b8d7340cebef98439ac3538e377606d8f77c6ef6410e856"
+          },
+          {
+            "path": "hadith/ar/07.json",
+            "sha256": "248922ce9e4e339e3fe1f019ecbcf5ac0a7d48a6344c60703df678ac8ec34f30"
+          },
+          {
+            "path": "hadith/ar/08.json",
+            "sha256": "29901a3ca12632b8176ab4a6921d5734de289bb3eb953f36856ea9176d46e9e4"
+          },
+          {
+            "path": "hadith/ar/09.json",
+            "sha256": "6b49ca0098a2b3421b057533f987b064017f00dab5058fe08f849ecf64bb5c38"
+          },
+          {
+            "path": "hadith/ar/10.json",
+            "sha256": "6038c1e5844e8e316bad6a9ed74da95e50e8f513d69a61a4e25d56de4c6066a3"
+          },
+          {
+            "path": "hadith/ar/11.json",
+            "sha256": "ca86a347d1074a9d87553e744a198142d10fa829315f16000d0fb8960947dc70"
+          },
+          {
+            "path": "hadith/ar/12.json",
+            "sha256": "55c993bbf9ea51f72c85d07a7922d362876e53635ca2fae94725bc4504eb3839"
+          },
+          {
+            "path": "hadith/ar/13.json",
+            "sha256": "f085871ea1761d65c53044373f24e7216746363bad3d9aae23072ba5154b6d9b"
+          },
+          {
+            "path": "hadith/ar/14.json",
+            "sha256": "078f2424fd14d366e193036afe571ac679d5b8f27d0d2c3877710c73b9150469"
+          },
+          {
+            "path": "hadith/ar/15.json",
+            "sha256": "8958b92e2fb8c7973793a946f56457ea7682dd6112f9d9ceb1694a7545ad1c4a"
+          },
+          {
+            "path": "hadith/ar/16.json",
+            "sha256": "e55be2ddf5ac79fe72a865984e3bd898dcc8ddde28b1c8022910af9e8d20596c"
+          },
+          {
+            "path": "hadith/ar/17.json",
+            "sha256": "d3aa9d5c2730431f2c0c953ea3489cef84366b8d42fe227eb7d4def2342bb961"
+          },
+          {
+            "path": "hadith/ar/18.json",
+            "sha256": "0c6402cd93c5bdf054a5bed9f9fa72e508722e59b674db184d00eab6c0b130de"
+          },
+          {
+            "path": "hadith/ar/19.json",
+            "sha256": "759689683a7ef2f4257909da22a4369dd6468c40002b49ea45018bcb07decd61"
+          },
+          {
+            "path": "hadith/ar/20.json",
+            "sha256": "d87c7846a452a0cda39c84bd60d26a1d67ac25d0d6fd4d20a379572cd0b4a1d5"
+          },
+          {
+            "path": "hadith/ar/21.json",
+            "sha256": "deb8b50e3cc25c3187fb04a7d3481dca705bb878f3333ae16a6a2b08c6db0f18"
+          },
+          {
+            "path": "hadith/ar/22.json",
+            "sha256": "b689d302de2e4c49f08cb52668305708818236cf4dd9971ed98432f71059d293"
+          },
+          {
+            "path": "hadith/ar/23.json",
+            "sha256": "8960623cd015d4fa2b684c5cd22a2361ec4632f94b2fdce4710d0397b59831fe"
+          },
+          {
+            "path": "hadith/ar/24.json",
+            "sha256": "c2c45ac77ae9ffaac32edda796f9e000d1387d9fce67389d994f9421af750a39"
+          },
+          {
+            "path": "hadith/ar/25.json",
+            "sha256": "41145769f9b1e7a75a9fa08c8c6bbf5c757152e198ef65924b63295c00c586f0"
+          },
+          {
+            "path": "hadith/ar/26.json",
+            "sha256": "cb3abb77bdefe16809d4d525ded17b994a376d928d3704eb7264e5d3ee24b604"
+          },
+          {
+            "path": "hadith/ar/27.json",
+            "sha256": "e9da380a7554c2ed2c59d3a936b43bad32b33ca66ad2d74fceabdc0730c3935e"
+          }
+        ]
+      },
+      "en": {
+        "language": "en",
+        "direction": "ltr",
+        "version": "1.25.0",
+        "lastUpdate": "2026-05-10 17:43:35",
+        "fetchedAt": "2026-12-31T18:25:06.214Z",
+        "count": 2328,
+        "sourceUrl": "https://hadeethenc.com/en/home",
+        "files": [
+          {
+            "path": "hadith/en/00.json",
+            "sha256": "e01f4d74172e678d79d652a11bffad35a75787d23cf4ab167b8c191ffa6de511"
+          },
+          {
+            "path": "hadith/en/01.json",
+            "sha256": "486de171c4ed7eee5ec55f6578d664986c94e193cdf6b462564ec057c2e12afe"
+          },
+          {
+            "path": "hadith/en/02.json",
+            "sha256": "b4690377d9e2bc308eb1c4638ad522bba67e99be525a2fb2cebae7973537c760"
+          },
+          {
+            "path": "hadith/en/03.json",
+            "sha256": "316734868dfe288e41d045c654db16c2e706d441536f3b6a7d124adb25c70bf0"
+          },
+          {
+            "path": "hadith/en/04.json",
+            "sha256": "cef46882dea1dbd9f733b1de7d95041011b11b171b7233c3712fb4cb8b9115b2"
+          },
+          {
+            "path": "hadith/en/05.json",
+            "sha256": "acc17fea7687b49f2ef205de1e161597e660259b79ff663aaf0fa519e2a08b6f"
+          },
+          {
+            "path": "hadith/en/06.json",
+            "sha256": "edb8178aea8fcbe0ee39172e217f88ea9b63e646988d179aeb11fa35151d171a"
+          },
+          {
+            "path": "hadith/en/07.json",
+            "sha256": "ed1895c6fea4bbb2733a39ce40ec0d10d30a53ac655c27afefb77e654f64d0a2"
+          },
+          {
+            "path": "hadith/en/08.json",
+            "sha256": "803de84f87b5323b04cb9d6f7665eb3b734c4a339c0009d7723039e36ff65117"
+          },
+          {
+            "path": "hadith/en/09.json",
+            "sha256": "351175e9f66d0bb332837623f289ecc22f86a3c33acdf5f9587e6d46df0ede5d"
+          },
+          {
+            "path": "hadith/en/10.json",
+            "sha256": "0c306a132cc07e75906a826ceb60dc0023d829416f08ba7b7090d149c00c1616"
+          },
+          {
+            "path": "hadith/en/11.json",
+            "sha256": "0776a5a5612b68e989156cb141dd74a6d1a278538f0e2868fa45e80db122bd3a"
+          },
+          {
+            "path": "hadith/en/12.json",
+            "sha256": "f6496c6ae7a5d430582d908c4312d8559105af69fb665eb49623393d1021715b"
+          },
+          {
+            "path": "hadith/en/13.json",
+            "sha256": "969bf594e8912b103d73180e5f2d8223761c0829c60d8563724986ed0c4b4852"
+          },
+          {
+            "path": "hadith/en/14.json",
+            "sha256": "9c7a19b2cfc9a6160091b4adf43a8c604f3e3dc5adb7ca0c9adf9508398d744c"
+          },
+          {
+            "path": "hadith/en/15.json",
+            "sha256": "bc855d600c08bd0f4aaab8996094a8cea448f4f610fbb6b6efa0ba2703f0496e"
+          },
+          {
+            "path": "hadith/en/16.json",
+            "sha256": "aa650a021c6f89c1fdea0968d3934393c8dd2b05f2d00b321e64d9e0450e7eb1"
+          },
+          {
+            "path": "hadith/en/17.json",
+            "sha256": "3ea43cf326f36a5f37d233a778e6314713dac1ab5c7e09022d6c1faf42d4be74"
+          },
+          {
+            "path": "hadith/en/18.json",
+            "sha256": "6090a7dc8c12a5034eaa23da4cf5f1cfe03420b27f252901426876b9e1d14464"
+          },
+          {
+            "path": "hadith/en/19.json",
+            "sha256": "f3f24049cd519e664bf5527c8208a1fe20f24dfd2feae2466ce33e9141d347be"
+          },
+          {
+            "path": "hadith/en/20.json",
+            "sha256": "50453730577713d0c9574d10cfdf4bda90a2bc31dd5f452a8f4d22fed1673bbb"
+          },
+          {
+            "path": "hadith/en/21.json",
+            "sha256": "057209cb2f4e2e622751b5dee6ce9df78b140593d06fcff7421f36f9e83a4087"
+          },
+          {
+            "path": "hadith/en/22.json",
+            "sha256": "85fae490c24f7b25065320e022f32aac1a82a540924ec103c1dfd38567a8ff4a"
+          },
+          {
+            "path": "hadith/en/23.json",
+            "sha256": "3bb698f916277f66d6d525a0f9413ce4de72b493f8087f904a53ec4eb46af82d"
+          },
+          {
+            "path": "hadith/en/24.json",
+            "sha256": "5694b6a3054a4ed2bbf0e80973842621ffaa1d3a61537d978d00a8228253458e"
+          },
+          {
+            "path": "hadith/en/25.json",
+            "sha256": "aafb234a852a6dd310e6040ba0d2708dc6c3b980d961e95a18e0aed9962be04b"
+          },
+          {
+            "path": "hadith/en/26.json",
+            "sha256": "e13bdb6f2c06a35503f01dfeab9f71fa6feb2016131f54cdbf4e2dd49fb96bac"
+          },
+          {
+            "path": "hadith/en/27.json",
+            "sha256": "9a6dbb21ec39922cadcb23c04ecb9b48a872d57f9270341b9b5af81740bb546d"
+          }
+        ]
+      }
+    }
+  }
+}
