@@ -24,8 +24,10 @@ export interface Dhikr {
   benefit?: string;
   count: number;
   category: DhikrCategory;
-  /** The HadeethEnc hadith behind it. */
-  source: { hadithId: string; /** quoted word for word */ verbatim: boolean };
+  source:
+    | { kind: 'hadith'; hadithId: string; /** quoted word for word */ verbatim: boolean }
+    /** An item of the book Hisn al-Muslim. */
+    | { kind: 'hisn'; item: number; chapter: string };
 }
 
 export interface Category {

@@ -67,6 +67,7 @@ src/
 - `npm run content:sync` downloads the latest versions into `src/data/content/` and updates `src/data/content-manifest.json`.
 - The Arabic mushaf (from Quran.com, which publishes no version) is only downloaded again with `npm run content:sync -- --force`.
 - `src/data/adhkarSources.json` links adhkar to their hadith; its quotes must match the published text word for word.
+- `src/data/content/hisn.json` quotes adhkar from the book Hisn al-Muslim (the Word edition on IslamHouse.com, compared with the printed one). It was made by hand: after a change, update its sha256 in the manifest.
 - `npm run content:check` fails when a newer version was published or a bundled file was changed. It runs before every web and Android build; when it fails, run the sync and commit the result.
 - Both commands need Node.js 22.5 or newer.
 - Report errors in the texts to admin@islamhouse.com, or with "Report an error" under any text in the app.

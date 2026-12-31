@@ -2,7 +2,7 @@ import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { contentManifest } from '../../services/content/manifest';
-import { REPORT_EMAIL } from '../../services/content/attribution';
+import { HISN_ATTRIBUTION, REPORT_EMAIL } from '../../services/content/attribution';
 import { quranEncProvider } from '../../services/content/QuranEncProvider';
 
 const SourceLink: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => (
@@ -76,6 +76,12 @@ export const ContentSources: React.FC = () => {
           {isAr
             ? 'فريق دار الإسلام، الجهة القائمة على QuranEnc.com وHadeethEnc.com.'
             : 'The IslamHouse team, behind QuranEnc.com and HadeethEnc.com.'}
+        </p>
+        <p>
+          {isAr ? 'ومن منشوراتها أذكار من كتاب: ' : 'Some adhkar are quoted from its edition of: '}
+          <SourceLink href={HISN_ATTRIBUTION.sourceUrl}>{HISN_ATTRIBUTION.translationName?.[ui]}</SourceLink>
+          {isAr ? '، تأليف ' : ', by '}
+          {HISN_ATTRIBUTION.publisher?.[ui]}.
         </p>
         <p>
           {isAr ? 'للإبلاغ عن خطأ في النصوص: ' : 'To report an error in the texts: '}

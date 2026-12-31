@@ -3,8 +3,7 @@ import { useApp } from '../context/AppContext';
 import { DHIKR_LIST, CATEGORIES } from '../data/adhkar';
 import { Dhikr, DhikrCategory } from '../types';
 import { DhikrSource } from './content/DhikrSource';
-import { hadithAttribution } from '../services/content/HadeethEncProvider';
-import { sourceLine } from '../services/content/attribution';
+import { dhikrAttribution, sourceLine } from '../services/content/attribution';
 import {
   ArrowLeft,
   ArrowRight,
@@ -111,8 +110,9 @@ export const AdhkarListPage: React.FC = () => {
   }, [selectedTab]);
 
   const getShareText = (d: Dhikr) => {
-    const a = hadithAttribution(d.source.hadithId, 'ar');
-    return `${d.text}\n\n[${d.reference}]\n${sourceLine(a, settings.language)}\n${a.sourceUrl}`;
+    const a = dhikrAttribution(d);
+    const book = a.translationName ? `${a.translationName[settings.language]}\n` : '';
+    return `${d.text}\n\n[${d.reference}]\n${book}${sourceLine(a, settings.language)}\n${a.sourceUrl}`;
   };
 
   const handleCopy = async (d: Dhikr) => {

@@ -1,12 +1,13 @@
 import { Dhikr, Category } from '../types';
 import sources from './adhkarSources.json';
+import hisn from './content/hisn.json';
 
 /**
  * Adhkar listed in adhkarSources.json are backed by a published hadith, which
  * gives them their text, grade and reference (`npm run content:check` compares
  * them word for word). A source without `text` backs a dhikr written here.
- * The other adhkar have not been found in HadeethEnc and stay hidden until they
- * get a source there.
+ * Adhkar listed in content/hisn.json are quoted from the book Hisn al-Muslim.
+ * The others were found in neither and stay hidden until they get a source.
  */
 type RawDhikr = Pick<Dhikr, 'id' | 'category' | 'count'> &
   Partial<Pick<Dhikr, 'text' | 'translation' | 'reference' | 'benefit'>>;
@@ -178,19 +179,13 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'm3',
     category: 'morning',
-    text: 'حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.',
     translation: 'Allah is sufficient for me. There is no deity but He. In Him I place my trust, and He is the Lord of the Great Throne.',
-    reference: 'رواه أبو داود',
-    benefit: 'من قالها حين يصبح وحين يمسي سبع مرات كفاه الله ما أهمه من أمر الدنيا والآخرة.',
     count: 7,
   },
   {
     id: 'm4',
     category: 'morning',
-    text: 'رَضِيتُ بِاللَّهِ رَبَّاً، وَبِالْإِسْلَامِ دِينَاً، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيَّاً.',
     translation: 'I am pleased with Allah as my Lord, with Islam as my religion, and with Muhammad as my Prophet.',
-    reference: 'رواه الترمذي',
-    benefit: 'من قالها ثلاثاً حين يصبح وثلاثاً حين يمسي كان حقاً على الله أن يرضيه يوم القيامة.',
     count: 3,
   },
   {
@@ -226,28 +221,18 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'm10',
     category: 'morning',
-    text: 'اللَّهُمَّ إِنِّي أَصْبَحْتُ أُشْهِدُكَ وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلائِكَتَكَ وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ.',
     translation: 'O Allah, I have entered upon You with the morning, calling You and the bearers of Your Throne, Your angels, and all of Your creation to witness that You are Allah, there is no deity but You alone, with no partner, and that Muhammad is Your servant and Messenger.',
-    reference: 'رواه أبو داود',
-    benefit: 'من قالها أربع مرات أعتقه الله من النار.',
     count: 4,
   },
   {
     id: 'm11',
     category: 'morning',
-    text: 'اللَّهُمَّ مَا أَصْبَحَ بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ.',
     translation: 'O Allah, whatever blessing I have received this morning or any one of Your creation has received, it is from You alone, with no partner. For You is all praise and all gratitude.',
-    reference: 'رواه أبو داود',
-    benefit: 'من قالها حين يصبح فقد أدى شكر يومه.',
     count: 1,
   },
   {
     id: 'm12',
     category: 'morning',
-    text: 'اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ.',
-    translation: 'O Allah, grant me health in my body. O Allah, grant me health in my hearing. O Allah, grant me health in my sight. There is no deity but You.',
-    reference: 'رواه أبو داود',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها ثلاثاً حين يصبح وثلاثاً حين يمسي.',
     count: 3,
   },
   {
@@ -285,10 +270,7 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'm17',
     category: 'morning',
-    text: 'أَصْبَحْنَا عَلَى فِطْرَةِ الْإِسْلَامِ، وَعَلَى كَلِمَةِ الْإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفاً مُسْلِماً وَمَا كَانَ مِنَ الْمُشْرِكِينَ.',
     translation: 'We have entered upon the morning upon the nature of Islam, upon the word of sincerity, upon the religion of our Prophet Muhammad, upon the faith of our father Abraham, a monotheist Muslim, and he was not of the polytheists.',
-    reference: 'رواه أحمد',
-    benefit: 'من قالها حين يصبح أدى شكر يومه.',
     count: 1,
   },
   {
@@ -327,10 +309,7 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'e5',
     category: 'evening',
-    text: 'حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.',
     translation: 'Allah is sufficient for me. There is no deity but He. In Him I place my trust, and He is the Lord of the Great Throne.',
-    reference: 'رواه أبو داود',
-    benefit: 'تكفي العبد ما أهمه من أمر دنياه وآخرته.',
     count: 7,
   },
   {
@@ -354,28 +333,18 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'e9',
     category: 'evening',
-    text: 'اللَّهُمَّ إِنِّي أَمْسَيْتُ أُشْهِدُكَ وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلائِكَتَكَ وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ.',
     translation: 'O Allah, I have entered upon You with the evening, calling You and the bearers of Your Throne, Your angels, and all of Your creation to witness that You are Allah, there is no deity but You alone, with no partner, and that Muhammad is Your servant and Messenger.',
-    reference: 'رواه أبو داود',
-    benefit: 'من قالها أربع مرات أعتقه الله من النار.',
     count: 4,
   },
   {
     id: 'e10',
     category: 'evening',
-    text: 'اللَّهُمَّ مَا أَمْسَى بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ.',
     translation: 'O Allah, whatever blessing I have received this evening or any one of Your creation has received, it is from You alone, with no partner. For You is all praise and all gratitude.',
-    reference: 'رواه أبو داود',
-    benefit: 'من قالها حين يمسي فقد أدى شكر ليلته.',
     count: 1,
   },
   {
     id: 'e11',
     category: 'evening',
-    text: 'اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ.',
-    translation: 'O Allah, grant me health in my body. O Allah, grant me health in my hearing. O Allah, grant me health in my sight. There is no deity but You.',
-    reference: 'رواه أبو داود',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها ثلاثاً حين يمسي.',
     count: 3,
   },
   {
@@ -404,10 +373,7 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'e15',
     category: 'evening',
-    text: 'أَمْسَيْنَا عَلَى فِطْرَةِ الْإِسْلَامِ، وَعَلَى كَلِمَةِ الْإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفاً مُسْلِماً وَمَا كَانَ مِنَ الْمُشْرِكِينَ.',
     translation: 'We have entered upon the evening upon the nature of Islam, upon the word of sincerity, upon the religion of our Prophet Muhammad, upon the faith of our father Abraham.',
-    reference: 'رواه أحمد',
-    benefit: 'من قالها حين يمسي أدى شكر ليلته.',
     count: 1,
   },
   {
@@ -591,10 +557,6 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'h1',
     category: 'entering_home',
-    text: 'بِسْمِ اللهِ وَلَجْنَا، وَبِسْمِ اللهِ خَرَجْنَا، وَعَلَى رَبِّنَا تَوَكَّلْنَا.',
-    translation: 'In the name of Allah we enter, in the name of Allah we leave, and upon our Lord we rely.',
-    reference: 'رواه أبو داود',
-    benefit: 'يُقال عند دخول المنزل.',
     count: 1,
   },
   {
@@ -643,10 +605,7 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'l2',
     category: 'leaving_home',
-    text: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ أَنْ أَضِلَّ أَوْ أُضَلَّ، أَوْ أَزِلَّ أَوْ أُزَلَّ، أَوْ أَظْلِمَ أَوْ أُظْلَمَ، أَوْ أَجْهَلَ أَوْ يُجْهَلَ عَلَيَّ.',
     translation: 'O Allah, I seek refuge in You lest I astray or be led astray, or slip or be made to slip, or wrong or be wronged, or act foolishly or be treated foolishly.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'دعاء بالحماية عند الخروج.',
     count: 1,
   },
   {
@@ -740,11 +699,8 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   },
   {
     id: 'f8',
-    category: 'eating',
-    text: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْماً نَافِعاً، وَرِزْقاً طَيِّباً، وَعَمَلاً مُتَقَبَّلاً.',
+    category: 'morning',
     translation: 'O Allah, I ask You for beneficial knowledge, pure provision, and accepted deeds.',
-    reference: 'رواه ابن ماجه',
-    benefit: 'يقال عند الطعام.',
     count: 1,
   },
 
@@ -935,12 +891,8 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   },
   {
     id: 'fr3',
-    category: 'fear',
-    text: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَأَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ، وَأَعُوذُ بِكَ مِنَ الْجُبْنِ وَالْبُخْلِ، وَأَعُوذُ بِكَ مِنْ غَلَبَةِ الدَّيْنِ وَقَهْرِ الرِّجَالِ.',
-    translation: 'O Allah, I seek refuge in You from worry and grief, from incapacity and laziness, from cowardice and miserliness, and from being overpowered by debt and the oppression of men.',
-    reference: 'رواه أبو داود',
-    benefit: 'حماية من الخوف والهم وال債務.',
-    count: 3,
+    category: 'sadness',
+    count: 1,
   },
   {
     id: 'fr4',
@@ -988,10 +940,7 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'sd3',
     category: 'sadness',
-    text: 'اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلاً، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلاً.',
     translation: 'O Allah, nothing is easy except what You make easy, and You make grief easy when You will.',
-    reference: 'رواه ابن حبان',
-    benefit: 'يقال عند الحزن والكرب.',
     count: 1,
   },
   {
@@ -1006,10 +955,7 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'sd5',
     category: 'sadness',
-    text: 'اللَّهُمَّ رَحْمَتَكَ أَرْجُو فَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ وَأَصْلِحْ لِي شَأْنِي كُلَّهُ لَا إِلَهَ إِلَّا أَنْتَ.',
     translation: 'O Allah, I hope for Your mercy, so do not leave me to myself for the blink of an eye, and set right all my affairs. There is no deity but You.',
-    reference: 'رواه أبو داود',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها عند الحزن.',
     count: 1,
   },
   {
@@ -1121,10 +1067,6 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'w1',
     category: 'witr',
-    text: 'اللَّهُمَّ اهْدِنِي فِيمَنْ هَدَيْتَ، وَعَافِنِي فِيمَنْ عَافَيْتَ، وَتَوَلَّنِي فِيمَنْ تَوَلَّيْتَ، وَبَارِكْ لِي فِيمَا أَعْطَيْتَ، وَقِنِي شَرَّ مَا قَضَيْتَ، فَإِنَّكَ تَقْضِي وَلَا يُقْضَى عَلَيْكَ، وَإِنَّهُ لَا يَذِلُّ مَنْ وَالَيْتَ، وَلَا يَعِزُّ مَنْ عَادَيْتَ، تَبَارَكْتَ يَا ذَا الْجَلالِ وَالْإِكْرَامِ.',
-    translation: 'O Allah, guide me among those You have guided, grant me health among those You have granted health, take charge of me among those You have taken charge of, bless me in what You have given, and protect me from the evil of what You have decreed, for You decree and none can decree against You, and none is humiliated whom You befriend, nor is honored whom You oppose. Blessed are You, O Possessor of majesty and honor.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'يقال في دعاء الوتر.',
     count: 1,
   },
   {
@@ -1157,10 +1099,6 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'w5',
     category: 'witr',
-    text: 'سُبْحَانَ الْمُلْكِ الْقُدُّوسِ، سُبْحَانَ الْمُلْكِ الْقُدُّوسِ، سُبْحَانَ الْمُلْكِ الْقُدُّوسِ.',
-    translation: 'Glory be to the Sovereign, the Holy. Glory be to the Sovereign, the Holy. Glory be to the Sovereign, the Holy.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها في الوتر.',
     count: 3,
   },
   {
@@ -1223,10 +1161,7 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   {
     id: 'ts9',
     category: 'tasbih',
-    text: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ.',
     translation: 'O Allah, send prayers and peace upon our Prophet Muhammad.',
-    reference: 'رواه مسلم',
-    benefit: 'من صلى عليّ حين يصبح عشراً وحين يمسي عشراً أدركته شفاعتي يوم القيامة.',
     count: 10,
   },
   {
@@ -1238,15 +1173,25 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
 ];
 
 type DhikrSourceEntry = { hadith: string; text?: string; grade: string; takhrij: string };
+type HisnEntry = { item: number; chapter: string; text: string; note: string };
 
 export const DHIKR_LIST: Dhikr[] = RAW_DHIKR_LIST.flatMap((d) => {
   const source = (sources as Record<string, DhikrSourceEntry | undefined>)[d.id];
+  const book = (hisn as Record<string, HisnEntry | undefined>)[d.id];
+  if (!source && book) {
+    return {
+      ...d,
+      text: book.text,
+      reference: book.note,
+      source: { kind: 'hisn', item: book.item, chapter: book.chapter },
+    };
+  }
   if (!source) return [];
   return {
     ...d,
     text: source.text ?? d.text ?? '',
     reference: [source.grade, source.takhrij].join('، '),
-    source: { hadithId: source.hadith, verbatim: !!source.text },
+    source: { kind: 'hadith', hadithId: source.hadith, verbatim: !!source.text },
   };
 });
 
