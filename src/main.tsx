@@ -2,6 +2,8 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import hafsFont from './assets/fonts/UthmanicHafs1.woff2?url';
+import uthmanFont from './assets/fonts/UthmanTN1.woff2?url';
 import { Capacitor } from '@capacitor/core';
 import { contentManifest, contentUrl } from './services/content/manifest';
 import { removeLegacyQuranCache } from './services/quranService';
@@ -28,7 +30,8 @@ async function keepForOffline(): Promise<void> {
     .getEntriesByType('resource')
     .map((entry) => entry.name)
     .filter((url) => url.startsWith(location.origin));
-  for (const url of new Set([...loaded, contentUrl(file.path), contentUrl(searchFile.path)])) {
+  // The fonts come first: another font would drop letters of the Uthmani text.
+  for (const url of new Set([hafsFont, uthmanFont, ...loaded, contentUrl(file.path), contentUrl(searchFile.path)])) {
     await fetch(url).catch(() => {}); // tried again on the next visit
   }
 }
