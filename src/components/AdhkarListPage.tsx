@@ -1,7 +1,10 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { DHIKR_LIST, CATEGORIES } from '../data/adhkar';
-import { DhikrCategory } from '../types';
+import { Dhikr, DhikrCategory } from '../types';
+import { DhikrSource } from './content/DhikrSource';
+import { hadithAttribution } from '../services/content/HadeethEncProvider';
+import { sourceLine } from '../services/content/attribution';
 import {
   ArrowLeft,
   ArrowRight,
@@ -107,24 +110,30 @@ export const AdhkarListPage: React.FC = () => {
     }
   }, [selectedTab]);
 
-  const handleCopy = async (text: string, reference: string, id: string) => {
+  const getShareText = (d: Dhikr) => {
+    if (!d.source) {
+      const note = isAr ? 'غير موثّق' : 'not verified';
+      return `${d.text}\n\n[${[d.reference, note].filter(Boolean).join(' - ')}]`;
+    }
+    const a = hadithAttribution(d.source.hadithId, 'ar');
+    return `${d.text}\n\n[${d.reference}]\n${sourceLine(a, settings.language)}\n${a.sourceUrl}`;
+  };
+
+  const handleCopy = async (d: Dhikr) => {
     try {
-      await navigator.clipboard.writeText(
-        `"${text}" [المصدر: ${reference}] - عبر تطبيق زاد`
-      );
-      setCopiedId(id);
+      await navigator.clipboard.writeText(getShareText(d));
+      setCopiedId(d.id);
       setTimeout(() => setCopiedId(null), 2000);
     } catch (err) {
       console.error(err);
     }
   };
 
-  const handleShare = (text: string, reference: string) => {
+  const handleShare = (d: Dhikr) => {
     if (navigator.share) {
       navigator.share({
-        title: 'ذكر مأثور من زاد',
-        text: `"${text}" [${reference}]`,
-        url: window.location.href,
+        title: isAr ? 'ذكر من زاد' : 'Dhikr from ZAD',
+        text: getShareText(d),
       }).catch(console.error);
     }
   };
@@ -375,16 +384,14 @@ export const AdhkarListPage: React.FC = () => {
           </div>
 
           {/* Reference */}
-          <p className="arabic-text text-[11px] text-text-secondary text-left" dir="ltr">
-            {currentDhikr.reference}
-          </p>
+          <DhikrSource key={currentDhikr.id} dhikr={currentDhikr} />
 
           {/* Counter & Actions */}
           <div className="flex items-center justify-between border-t border-border-custom/50 pt-5">
             {/* Left: Actions */}
             <div className="flex items-center gap-1">
               <button
-                onClick={() => handleCopy(currentDhikr.text, currentDhikr.reference, currentDhikr.id)}
+                onClick={() => handleCopy(currentDhikr)}
                 className="p-2.5 rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-muted transition-all active-press"
                 title={isAr ? 'نسخ' : 'Copy'}
               >
@@ -402,7 +409,7 @@ export const AdhkarListPage: React.FC = () => {
                 <Heart className={`h-4 w-4 ${isFav ? 'fill-red-500 text-red-500' : ''}`} />
               </button>
               <button
-                onClick={() => handleShare(currentDhikr.text, currentDhikr.reference)}
+                onClick={() => handleShare(currentDhikr)}
                 className="p-2.5 rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-muted transition-all active-press"
                 title={isAr ? 'مشاركة' : 'Share'}
               >

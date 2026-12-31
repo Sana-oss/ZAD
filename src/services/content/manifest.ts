@@ -36,6 +36,8 @@ interface ContentManifest {
   quran: QuranManifestEntry[];
   hadith: {
     chunks: number;
+    /** First hadith id of every chunk, ascending. */
+    chunkStarts: number[];
     categories: ContentFile;
     languages: Record<HadithLanguage, HadithManifestEntry>;
   };

@@ -6,7 +6,7 @@
  * which version it shows. New versions arrive with app releases, which
  * `npm run content:check` enforces.
  */
-import { Hadith, HadithLanguage, HadithText, LocalizedText } from '../../types';
+import { Attribution, Hadith, HadithLanguage, HadithText, LocalizedText } from '../../types';
 import { contentManifest, loadContent } from './manifest';
 
 interface RawHadith {
@@ -36,10 +36,12 @@ export interface IHadithProvider {
   readonly chunkCount: number;
   getChunk(index: number, language: HadithLanguage): Promise<Hadith[]>;
   getAll(language: HadithLanguage): Promise<Hadith[]>;
+  /** In the language if it is translated, else in Arabic. */
+  getById(id: string, language: HadithLanguage): Promise<Hadith | null>;
   getCategories(): Promise<HadithCategory[]>;
 }
 
-const { chunks, languages, categories } = contentManifest.hadith;
+const { chunks, chunkStarts, languages, categories } = contentManifest.hadith;
 
 const toText = (raw: RawHadith): HadithText => ({
   title: raw.title,
@@ -48,6 +50,16 @@ const toText = (raw: RawHadith): HadithText => ({
   hints: raw.hints,
   grade: raw.grade,
   takhrij: raw.attribution,
+});
+
+export const hadithAttribution = (id: string, language: HadithLanguage): Attribution => ({
+  sourceName: 'HadeethEnc.com',
+  sourceUrl: `https://hadeethenc.com/${language}/browse/hadith/${id}`,
+  version:
+    language === 'ar'
+      ? languages.ar.version
+      : `${languages[language].version} (${language}) / ${languages.ar.version} (ar)`,
+  fetchedAt: languages[language].fetchedAt,
 });
 
 export class HadeethEncProvider implements IHadithProvider {
@@ -62,7 +74,6 @@ export class HadeethEncProvider implements IHadithProvider {
         language === 'ar' ? null : this.raw<RawHadith>(language, index),
       ]);
       const byId = translated && new Map(translated.map((r) => [r.id, r]));
-      const { version, fetchedAt } = languages[language];
       const result: Hadith[] = [];
       for (const ar of arabic) {
         const raw = byId ? byId.get(ar.id) : ar;
@@ -76,12 +87,7 @@ export class HadeethEncProvider implements IHadithProvider {
           words: ar.words,
           reference: ar.reference,
           categories: ar.categories,
-          attribution: {
-            sourceName: 'HadeethEnc.com',
-            sourceUrl: `https://hadeethenc.com/${language}/browse/hadith/${ar.id}`,
-            version: language === 'ar' ? version : `${version} (${language}) / ${languages.ar.version} (ar)`,
-            fetchedAt,
-          },
+          attribution: hadithAttribution(ar.id, language),
         });
       }
       return result;
@@ -94,6 +100,14 @@ export class HadeethEncProvider implements IHadithProvider {
         await Promise.all(Array.from({ length: chunks }, (_, i) => this.getChunk(i, language)))
       ).flat()
     );
+  }
+
+  async getById(id: string, language: HadithLanguage): Promise<Hadith | null> {
+    const index = chunkStarts.filter((start) => start <= Number(id)).length - 1;
+    if (index < 0) return null;
+    const find = async (l: HadithLanguage) =>
+      (await this.getChunk(index, l)).find((h) => h.id === id) ?? null;
+    return (await find(language)) ?? (language === 'ar' ? null : find('ar'));
   }
 
   getCategories(): Promise<HadithCategory[]> {

@@ -1,4 +1,14 @@
 import { Dhikr, Category } from '../types';
+import sources from './adhkarSources.json';
+
+/**
+ * Adhkar listed in adhkarSources.json are backed by a published hadith, which
+ * gives them their text, grade and reference (`npm run content:check` compares
+ * them word for word). A source without `text` backs a dhikr written here.
+ * The other adhkar have not been found in HadeethEnc and are marked in the UI.
+ */
+type RawDhikr = Pick<Dhikr, 'id' | 'category' | 'count'> &
+  Partial<Pick<Dhikr, 'text' | 'translation' | 'reference' | 'benefit'>>;
 
 export const CATEGORIES: Category[] = [
   {
@@ -163,7 +173,7 @@ export const CATEGORIES: Category[] = [
   },
 ];
 
-export const DHIKR_LIST: Dhikr[] = [
+const RAW_DHIKR_LIST: RawDhikr[] = [
   // ═══════════════════════════════════════
   //Morning Adhkar (18 adhkar)
   // ═══════════════════════════════════════
@@ -172,17 +182,12 @@ export const DHIKR_LIST: Dhikr[] = [
     category: 'morning',
     text: 'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ. رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ.',
     translation: 'We have reached the morning and at this very time all sovereignty belongs to Allah, and all praise is due to Allah. There is no deity but Allah, alone, with no partner. His is the dominion and to Him is praise, and He is over all things competent. O Allah, I ask You for the good of this day and the good after it, and I seek refuge in You from the evil of this day and the evil after it. O Allah, I seek refuge in You from laziness and the evil of old age.',
-    reference: 'رواه مسلم',
-    benefit: 'من قالها حين يصبح حُفظ في يومه وحين يمسي حُفظ في ليلته.',
     count: 1,
   },
   {
     id: 'm2',
     category: 'morning',
-    text: 'بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ.',
     translation: 'In the Name of Allah, with Whose Name nothing on earth or in heaven can cause harm, and He is the All-Hearing, All-Knowing.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'لم يضره شيء في ذلك اليوم أو تلك الليلة.',
     count: 3,
   },
   {
@@ -206,46 +211,31 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'm5',
     category: 'morning',
-    text: 'اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ.',
     translation: 'O Allah, by You we enter the morning and by You we enter the evening, by You we live and by You we die, and to You is the resurrection.',
-    reference: 'رواه الترمذي',
-    benefit: 'من أذكار الصباح المأثورة.',
     count: 1,
   },
   {
     id: 'm6',
     category: 'morning',
-    text: 'سُبْحَانَ اللهِ وَبِحَمْدِهِ: عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمَدَادَ كَلِمَاتِهِ.',
     translation: 'Glory be to Allah and His is the praise, by the number of His creation, by His pleasure, by the weight of His Throne, and by the extent of His words.',
-    reference: 'رواه مسلم',
-    benefit: 'تعدل الكثير من التسبيح والذكر في الأجر.',
     count: 3,
   },
   {
     id: 'm7',
     category: 'morning',
-    text: 'سُبْحَانَ اللهِ وَبِحَمْدِهِ.',
     translation: 'Glory be to Allah and His is the praise.',
-    reference: 'رواه مسلم',
-    benefit: 'حطت خطاياه وإن كانت مثل زبد البحر، ولم يأت أحد يوم القيامة بأفضل مما جاء به إلا من قال مثل ما قال أو زاد.',
     count: 100,
   },
   {
     id: 'm8',
     category: 'morning',
-    text: 'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.',
     translation: 'There is no deity but Allah alone, with no partner. His is the dominion and to Him is praise, and He is over all things competent.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كانت له عدل عشر رقاب، وكُتبت له مائة حسنة، ومُحيت عنه مائة سيئة، وكانت له حرزًا من الشيطان.',
     count: 10,
   },
   {
     id: 'm9',
     category: 'morning',
-    text: 'أَسْتَغْفِرُ اللهَ وَأَتُوبُ إِلَيْهِ.',
     translation: 'I ask Allah for forgiveness and I repent to Him.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يستغفر الله في اليوم أكثر من سبعين مرة.',
     count: 100,
   },
   {
@@ -287,10 +277,6 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'm14',
     category: 'morning',
-    text: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي وَمَالِي.',
-    translation: 'O Allah, I ask You for wellbeing in this world and the Hereafter. O Allah, I ask You for forgiveness and wellbeing in my religion, my worldly life, my family, and my wealth.',
-    reference: 'رواه ابن ماجه',
-    benefit: 'دعاء شامل للعافية في كل جوانب الحياة.',
     count: 1,
   },
   {
@@ -323,10 +309,6 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'm18',
     category: 'morning',
-    text: 'سُبْحَانَ اللهِ وَبِحَمْدِهِ، سُبْحَانَ اللهِ الْعَظِيمِ.',
-    translation: 'Glory be to Allah and His is the praise. Glory be to Allah, the Magnificent.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'حبيبتان إلى الرحمن، خفيفتان على اللسان، ثقيلتان في الميزان.',
     count: 100,
   },
 
@@ -338,35 +320,23 @@ export const DHIKR_LIST: Dhikr[] = [
     category: 'evening',
     text: 'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ. رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذِهِ اللَّيْلَةِ وَشَرِّ مَا بَعْدَهَا، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ.',
     translation: 'We have reached the evening and at this very time all sovereignty belongs to Allah, and all praise is due to Allah. There is no deity but Allah alone, with no partner. His is the dominion and to Him is praise, and He is over all things competent.',
-    reference: 'رواه مسلم',
-    benefit: 'يقال مرة واحدة في المساء للحفظ والسلامة.',
     count: 1,
   },
   {
     id: 'e2',
     category: 'evening',
-    text: 'بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ.',
     translation: 'In the Name of Allah, with Whose Name nothing on earth or in heaven can cause harm, and He is the All-Hearing, All-Knowing.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'لم يضره شيء في ليلته.',
     count: 3,
   },
   {
     id: 'e3',
     category: 'evening',
-    text: 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.',
     translation: 'I seek refuge in the Perfect Words of Allah from the evil of what He has created.',
-    reference: 'رواه مسلم',
-    benefit: 'من قالها حين يمسي ثلاث مرات لم تضره حُمة في تلك الليلة.',
     count: 3,
   },
   {
     id: 'e4',
     category: 'evening',
-    text: 'اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ.',
-    translation: 'O Allah, by You we enter the evening and by You we enter the morning, by You we live and by You we die, and to You is the return.',
-    reference: 'رواه الترمذي',
-    benefit: 'من أذكار المساء المأثورة.',
     count: 1,
   },
   {
@@ -381,28 +351,19 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'e6',
     category: 'evening',
-    text: 'سُبْحَانَ اللهِ وَبِحَمْدِهِ.',
     translation: 'Glory be to Allah and His is the praise.',
-    reference: 'رواه مسلم',
-    benefit: 'تقال مائة مرة لم يأت أحد يوم القيامة بأفضل مما جاء به إلا من قال مثل ما قال أو زاد.',
     count: 100,
   },
   {
     id: 'e7',
     category: 'evening',
-    text: 'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.',
     translation: 'There is no deity but Allah alone, with no partner. His is the dominion and to Him is praise, and He is over all things competent.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كانت له عدل عشر رقاب، وكُتبت له مائة حسنة.',
     count: 10,
   },
   {
     id: 'e8',
     category: 'evening',
-    text: 'أَسْتَغْفِرُ اللهَ وَأَتُوبُ إِلَيْهِ.',
     translation: 'I ask Allah for forgiveness and I repent to Him.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يستغفر الله في اليوم أكثر من سبعين مرة.',
     count: 100,
   },
   {
@@ -435,10 +396,6 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'e12',
     category: 'evening',
-    text: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي وَمَالِي.',
-    translation: 'O Allah, I ask You for wellbeing in this world and the Hereafter. O Allah, I ask You for forgiveness and wellbeing in my religion, my worldly life, my family, and my wealth.',
-    reference: 'رواه ابن ماجه',
-    benefit: 'دعاء شامل للعافية في كل جوانب الحياة.',
     count: 1,
   },
   {
@@ -480,19 +437,12 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'e17',
     category: 'evening',
-    text: 'سُبْحَانَ اللهِ وَبِحَمْدِهِ، سُبْحَانَ اللهِ الْعَظِيمِ.',
-    translation: 'Glory be to Allah and His is the praise. Glory be to Allah, the Magnificent.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'حبيبتان إلى الرحمن، خفيفتان على اللسان، ثقيلتان في الميزان.',
     count: 100,
   },
   {
     id: 'e18',
     category: 'evening',
-    text: 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.',
     translation: 'I seek refuge in the Perfect Words of Allah from the evil of what He has created.',
-    reference: 'رواه مسلم',
-    benefit: 'من قالها حين يمسي ثلاث مرات لم تضره حُمة في تلك الليلة.',
     count: 3,
   },
 
@@ -502,28 +452,17 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 's1',
     category: 'sleep',
-    text: 'بِاسْمِكَ رَبِّي وَضَعْتُ جَنْبِي، وَبِكَ أَرْفَعُهُ، فَإِنْ أَمْسَكْتَ نَفْسِي فَارْحَمْهَا، وَإِنْ أَرْسَلْتَهَا فَاحْفَظْهَا، بِمَا تَحْفَظُ بِهِ عِبَادَكَ الصَّالِحِينَ.',
-    translation: 'In Your name, my Lord, I lie down, and by Your name I rise. If You take my soul, have mercy on it, and if You release it, protect it as You protect Your righteous servants.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'أمان وحفظ للروح أثناء النوم.',
     count: 1,
   },
   {
     id: 's2',
     category: 'sleep',
-    text: 'اللَّهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ.',
-    translation: 'O Allah, protect me from Your punishment on the Day You resurrect Your servants.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'كان الرسول صلى الله عليه وسلم يضع يده تحت خده الأيمن ويقولها ثلاثاً.',
     count: 3,
   },
   {
     id: 's3',
     category: 'sleep',
-    text: 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا.',
     translation: 'In Your name, O Allah, I die and I live.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'التذكير بالموت الأصغر والبعث قبل النوم.',
     count: 1,
   },
   {
@@ -531,8 +470,6 @@ export const DHIKR_LIST: Dhikr[] = [
     category: 'sleep',
     text: 'قُلْ هُوَ اللَّهُ أَحَدٌ، اللَّهُ الصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ. قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، مِن شَرِّ مَا خَلَقَ، وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ، وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ. قُلْ أَعُوذُ بِرَبِّ النَّاسِ، مَلِكِ النَّاسِ، إِلَهِ النَّاسِ، مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ، الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ، مِنَ الْجِنَّةِ وَالنَّاسِ.',
     translation: 'Recitation of Surah Al-Ikhlas, Al-Falaq, and An-Nas (the three Quls).',
-    reference: 'رواه البخاري',
-    benefit: 'ينفث في كفيه ويمسح بهما ما استطاع من جسده يبدأ برأسه ووجهه (ثلاث مرات).',
     count: 3,
   },
   {
@@ -547,19 +484,11 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 's6',
     category: 'sleep',
-    text: 'اللَّهُمَّ عَالِمَ الْغَيْبِ وَالشَّهَادَةِ فَاطِرَ السَّمَاوَاتِ وَالْأَرْضِ، رَبَّ كُلِّ شَيْءٍ وَمَلِيكَهُ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا أَنْتَ، أَعُوذُ بِكَ مِنْ نَفْسِي وَمِنْ شَيْطَانِي وَشِرْكِهِ.',
-    translation: 'O Allah, Knower of the unseen and the seen, Creator of the heavens and the earth, Lord of everything and its Sovereign, I bear witness that there is no deity but You. I seek refuge in You from my ego, from my devil, and from his polytheism.',
-    reference: 'رواه الترمذي',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها عند النوم.',
     count: 1,
   },
   {
     id: 's7',
     category: 'sleep',
-    text: 'اللَّهُمَّ رَبَّ السَّمَاوَاتِ السَّبْعِ وَرَبَّ الْعَرْشِ الْعَظِيمِ، رَبَّنَا وَرَبَّ كُلِّ شَيْءٍ، فَالِقَ الْحَبِّ وَالنَّوَى، وَمُنْزِلَ التَّوْرَاةِ وَالْإِنْجِيلِ وَالْفُرْقَانِ، أَعُوذُ بِكَ مِنْ شَرِّ كُلِّ شَيْءٍ أَنْتَ آخِذٌ بِنَاصِيَتِهِ.',
-    translation: 'O Allah, Lord of the seven heavens and the Lord of the Great Throne, our Lord and Lord of everything, Divider of the grain and the pit, Revealer of the Torah, the Gospel, and the Criterion, I seek refuge in You from the evil of everything You hold by the forelock.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'من قالها حين يمسي وأصبح حين يمسي لم تصبه فجأة بلاء.',
     count: 1,
   },
   {
@@ -567,17 +496,11 @@ export const DHIKR_LIST: Dhikr[] = [
     category: 'sleep',
     text: 'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.',
     translation: 'We have reached the evening and at this very time all sovereignty belongs to Allah, and all praise is due to Allah.',
-    reference: 'رواه مسلم',
-    benefit: 'من قالها حين ينام أ保安他 في ليلته.',
     count: 1,
   },
   {
     id: 's9',
     category: 'sleep',
-    text: 'اللَّهُمَّ أَسْلَمْتُ نَفْسِي إِلَيْكَ، وَفَوَّضْتُ أَمْرِي إِلَيْكَ، وَوَجَّهْتُ وَجْهِي إِلَيْكَ، وَأَلْصَقْتُ بَطْنِي إِلَيْكَ، لَا مَلْجَأَ وَلَا مَنْجَا مِنْكَ إِلَّا إِلَيْكَ.',
-    translation: 'O Allah, I have submitted my soul to You, entrusted my affairs to You, turned my face to You, and clung my belly to You. There is no refuge or escape from You except to You.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها إذا أوى إلى فراشه.',
     count: 1,
   },
   {
@@ -585,8 +508,6 @@ export const DHIKR_LIST: Dhikr[] = [
     category: 'sleep',
     text: 'سُبْحَانَ اللهِ (٣٣) - الْحَمْدُ لِلَّهِ (٣٣) - اللَّهُ أَكْبَرُ (٣٤).',
     translation: 'Glory be to Allah (33), Praise be to Allah (33), Allah is the Greatest (34).',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'من قالها قبل النوم كانت ختماً على اليوم.',
     count: 1,
   },
   {
@@ -614,19 +535,14 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'p1',
     category: 'prayer_after',
-    text: 'أَسْتَغْفِرُ اللهَ (ثَلاثَاً) اللَّهُمَّ أَنْتَ السَّلامُ، وَمِنْكَ السَّلامُ، تَبَارَكْتَ يَا ذَا الْجَلالِ وَالإِكْرَامِ.',
+    text: 'أَسْتَغْفِرُ اللهَ (ثلاثًا)، اللَّهُمَّ أَنْتَ السَّلَامُ، وَمِنْكَ السَّلَامُ، تَبَارَكْتَ ذَا الْجَلَالِ وَالْإِكْرَامِ.',
     translation: 'I ask Allah for forgiveness (three times). O Allah, You are peace and from You is peace. Blessed are You, O Possessor of majesty and honor.',
-    reference: 'رواه مسلم',
-    benefit: 'يقال فور السلام من الصلاة المكتوبة.',
     count: 1,
   },
   {
     id: 'p2',
     category: 'prayer_after',
-    text: 'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، اللَّهُمَّ لَا مَانِعَ لِمَا أَعْطَيْتَ، وَلَا مُعْطِيَ لِمَا مَنَعْتَ، وَلَا يَنْفَعُ ذَا الْجَدِّ مِنْكَ الْجَدُّ.',
     translation: 'There is no deity but Allah alone, Who has no partner. His is the dominion and to Him is praise, and He is over all things competent. O Allah, none can withhold what You give, and none can give what You withhold, and the might of the mighty does not benefit him against You.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'يقال دبر كل صلاة مكتوبة.',
     count: 1,
   },
   {
@@ -634,44 +550,30 @@ export const DHIKR_LIST: Dhikr[] = [
     category: 'prayer_after',
     text: 'سُبْحَانَ اللهِ (٣٣ مرة) - الْحَمْدُ لِلَّهِ (٣٣ مرة) - اللَّهُ أَكْبَرُ (٣٣ مرة).',
     translation: 'Glory be to Allah (33 times), Praise be to Allah (33 times), Allah is the Greatest (33 times).',
-    reference: 'رواه مسلم',
-    benefit: 'من سبح الله دبر كل صلاة ثلاثاً وثلاثين... وغفرت خطاياه وإن كانت مثل زبد البحر.',
     count: 33,
   },
   {
     id: 'p4',
     category: 'prayer_after',
-    text: 'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.',
     translation: 'There is no deity but Allah alone, with no partner. His is the dominion and to Him is praise, and He is over all things competent.',
-    reference: 'رواه مسلم',
-    benefit: 'من قالها دبر كل صلاة مكتوبة كانت له عدل عشر رقاب.',
     count: 10,
   },
   {
     id: 'p5',
     category: 'prayer_after',
-    text: 'سُبْحَانَ اللهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللهُ، وَاللهُ أَكْبَرُ.',
     translation: 'Glory be to Allah, and Praise be to Allah, and There is no deity but Allah, and Allah is the Greatest.',
-    reference: 'رواه مسلم',
-    benefit: 'حبّبت إلى الرحمن، خفيفة على اللسان، ثقيلة في الميزان.',
     count: 1,
   },
   {
     id: 'p6',
     category: 'prayer_after',
-    text: 'اللَّهُمَّ لَا مَانِعَ لِمَا أَعْطَيْتَ، وَلَا مُعْطِيَ لِمَا مَنَعْتَ، وَلَا يَنْفَعُ ذَا الْجَدِّ مِنْكَ الْجَدُّ.',
     translation: 'O Allah, none can withhold what You give, and none can give what You withhold, and the might of the mighty does not benefit him against You.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها دبر الصلاة.',
     count: 1,
   },
   {
     id: 'p7',
     category: 'prayer_after',
-    text: 'اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ.',
     translation: 'O Allah, help me to remember You, thank You, and worship You in the best manner.',
-    reference: 'رواه أبو داود والنسائي',
-    benefit: 'دعاء شامل للعزيمة على الطاعة.',
     count: 1,
   },
   {
@@ -695,10 +597,6 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'p10',
     category: 'prayer_after',
-    text: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ، وَبُخْلِ الْهَرَمِ، وَعَذَابِ الْقَبْرِ.',
-    translation: 'O Allah, I seek refuge in You from incapacity, laziness, miserliness of old age, and the punishment of the grave.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'كان النبي صلى الله عليه وسلم يتعوذ بها دبر الصلاة.',
     count: 1,
   },
 
@@ -717,10 +615,7 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'h2',
     category: 'entering_home',
-    text: 'السَّلَامُ عَلَيْكُمْ.',
     translation: 'Peace be upon you.',
-    reference: 'رواه مسلم',
-    benefit: 'يُقال أولاً ثم التحيّة لمن في المنزل.',
     count: 1,
   },
   {
@@ -757,10 +652,7 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'l1',
     category: 'leaving_home',
-    text: 'بِسْمِ اللهِ تَوَكَّلْتُ عَلَى اللهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللهِ.',
     translation: 'In the name of Allah, I place my trust in Allah, and there is no power nor strength except with Allah.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'يقال عند الخروج من المنزل.',
     count: 1,
   },
   {
@@ -808,8 +700,6 @@ export const DHIKR_LIST: Dhikr[] = [
     category: 'eating',
     text: 'بِسْمِ اللهِ.',
     translation: 'In the name of Allah.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'يُقال عند الطعام والشراب.',
     count: 1,
   },
   {
@@ -824,10 +714,7 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'f3',
     category: 'eating',
-    text: 'اللَّهُمَّ أَطْعِمْ مَنْ أَطْعَمَنِي، وَاسْقِ مَنْ سَقَانِي.',
     translation: 'O Allah, feed whoever fed me and give drink to whoever gave me drink.',
-    reference: 'رواه مسلم',
-    benefit: 'دعاء للمطعم والمُسقي.',
     count: 1,
   },
   {
@@ -922,19 +809,13 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 't1',
     category: 'toilet',
-    text: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ.',
     translation: 'O Allah, I seek refuge in You from evil male and female jinn.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'يقال عند دخول الخلاء.',
     count: 1,
   },
   {
     id: 't2',
     category: 'toilet',
-    text: 'غُفْرَانَكَ.',
     translation: 'I seek Your forgiveness.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'يقال عند الخروج من الخلاء.',
     count: 1,
   },
   {
@@ -980,19 +861,12 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'sk2',
     category: 'sickness',
-    text: 'اللَّهُمَّ رَبَّ النَّاسِ، مُذْهِبَ الْبَأْسِ، اشْفِهِ وَأَنْتَ الشَّافِي، لَا شِفَاءَ إِلَّا شِفَا�ُكَ، شِفَاءً لَا يُغَادِرُ سَقَماً.',
-    translation: 'O Allah, Lord of mankind, remover of illness, heal him, for You are the Healer. There is no healing except Your healing, a healing that leaves no sickness.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يقرأ على المريض.',
     count: 3,
   },
   {
     id: 'sk3',
     category: 'sickness',
-    text: 'أَسْأَلُ اللهَ الْعَظِيمَ رَبَّ الْعَرْشِ الْعَظِيمِ أَنْ يَشْفِيَكَ.',
     translation: 'I ask Allah the Almighty, Lord of the Great Throne, to heal you.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'كان النبي صلى الله عليه وسلم يقرأ على المريض.',
     count: 7,
   },
   {
@@ -1065,19 +939,13 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'fr1',
     category: 'fear',
-    text: 'اللَّهُمَّ اكْفِنِيهِمْ بِمَا شِئْتَ.',
     translation: 'O Allah, suffice me against them however You will.',
-    reference: 'رواه مسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها عند الخوف.',
     count: 1,
   },
   {
     id: 'fr2',
     category: 'fear',
-    text: 'حَسْبُنَا اللهُ وَنِعْمَ الْوَكِيلُ.',
     translation: 'Allah is sufficient for us, and He is the best Disposer of affairs.',
-    reference: 'رواه البخاري',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها عند الخوف.',
     count: 3,
   },
   {
@@ -1092,10 +960,7 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'fr4',
     category: 'fear',
-    text: 'لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ.',
     translation: 'There is no deity but You. Glory be to You. Indeed, I have been among the wrongdoers.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان يونس عليه السلام يقولها في بطن الحوت.',
     count: 1,
   },
   {
@@ -1123,10 +988,7 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'sd1',
     category: 'sadness',
-    text: 'لَا إِلَهَ إِلَّا اللهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلَهَ إِلَّا اللهُ رَبُّ السَّمَاوَاتِ وَرَبُّ الْأَرْضِ وَرَبُّ الْعَرْشِ الْكَرِيمِ.',
     translation: 'There is no deity but Allah, the Magnificent, the Forbearing. There is no deity but Allah, Lord of the Great Throne. There is no deity but Allah, Lord of the heavens, Lord of the earth, and Lord of the noble Throne.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها عند الحزن.',
     count: 1,
   },
   {
@@ -1181,19 +1043,13 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'ik1',
     category: 'istikhara',
-    text: 'اللَّهُمَّ إِنِّي أَسْتَخِيرُكَ بِعِلْمِكَ، وَأَسْتَقْدِرُكَ بِقُدْرَتِكَ، وَأَسْأَلُكَ مِنْ فَضْلِكَ الْعَظِيمِ، فَإِنَّكَ تَقْدِرُ وَلَا أَقْدِرُ، وَتَعْلَمُ وَلَا أَعْلَمُ، وَأَنْتَ عَلَّامُ الْغُيُوبِ.',
     translation: 'O Allah, I seek Your guidance through Your knowledge, and I seek power through Your might, and I ask You from Your great bounty, for You are able and I am not, and You know and I do not, and You are the Knower of the unseen.',
-    reference: 'رواه البخاري',
-    benefit: 'دعاء الاستخارة قبل الصلاة.',
     count: 1,
   },
   {
     id: 'ik2',
     category: 'istikhara',
-    text: 'اللَّهُمَّ إِنْ كُنْتَ تَعْلَمُ أَنَّ هَذَا الْأَمْرَ خَيْرٌ لِي فِي دِينِي وَدُنْيَايَ وَآخِرَتِي فَاقْدُرْهُ لِي وَيَسِّرْهُ لِي ثُمَّ بَارِكْ لِي فِيهِ، وَإِنْ كُنْتَ تَعْلَمُ أَنَّ هَذَا الْأَمْرَ شَرٌّ لِي فِي دِينِي وَدُنْيَايَ وَآخِرَتِي فَاصْرِفْهُ عَنِّي وَاصْرِفْنِي عَنْهُ وَاقْدُرْ لِي الْخَيْرَ حَيْثُ كَانَ ثُمَّ أَرْضِنِي بِهِ.',
-    translation: 'O Allah, if You know that this matter is good for me in my religion, my worldly life, and my Hereafter, then decree it for me, make it easy for me, and bless me in it. And if You know that this matter is bad for me in my religion, my worldly life, and my Hereafter, then turn it away from me and turn me away from it, and decree for me the good wherever it is, and then make me content with it.',
-    reference: 'رواه البخاري',
-    benefit: 'دعاء الاستخارة بعد التكبير.',
+    text: 'اللهم إن كنت تعلم أن هذا الأمر خير لي في ديني ومعاشي وعاقبة أمري، فاقدره لي ويسره لي ثم بارك لي فيه، وإن كنت تعلم أن هذا الأمر شر لي في ديني ومعاشي وعاقبة أمري، فاصرفه عني واصرفني عنه، واقدر لي الخير حيث كان، ثم أرضني.',
     count: 1,
   },
   {
@@ -1230,10 +1086,7 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'tr1',
     category: 'travel',
-    text: 'سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ، وَإِنَّا إِلَى رَبِّنَا لَمُنقَلِبُونَ.',
     translation: 'Glory be to Him Who has subjected this to us, and we could never have done it by ourselves, and to our Lord we will return.',
-    reference: 'رواه مسلم',
-    benefit: 'يقال عند الركوب.',
     count: 3,
   },
   {
@@ -1241,62 +1094,39 @@ export const DHIKR_LIST: Dhikr[] = [
     category: 'travel',
     text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ.',
     translation: 'Allah is the Greatest, Allah is the Greatest, Allah is the Greatest.',
-    reference: 'رواه مسلم',
-    benefit: 'يقال ثلاثاً عند الركوب.',
     count: 3,
   },
   {
     id: 'tr3',
     category: 'travel',
-    text: 'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.',
     translation: 'There is no deity but Allah alone, with no partner. His is the dominion and to Him is praise, and He is over all things competent.',
-    reference: 'رواه مسلم',
-    benefit: 'تعدل له نصفه في السفر.',
     count: 1,
   },
   {
     id: 'tr4',
     category: 'travel',
-    text: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ فِي سَفَرِي هَذَا الْبِرَّ وَالتَّقْوَى، وَمِنَ الْعَمَلِ مَا تَرْضَى.',
-    translation: 'O Allah, I ask You on this journey of mine for righteousness, piety, and deeds that please You.',
-    reference: 'رواه مسلم',
-    benefit: 'دعاء عند بدء السفر.',
     count: 1,
   },
   {
     id: 'tr5',
     category: 'travel',
-    text: 'اللَّهُمَّ هَوِّنْ عَلَيْنَا سَفَرَنَا هَذَا وَاطْوِ عَنَّا بُعْدَهُ.',
     translation: 'O Allah, make this journey easy for us and shorten the distance for us.',
-    reference: 'رواه مسلم',
-    benefit: 'يقال عند بدء السفر.',
     count: 1,
   },
   {
     id: 'tr6',
     category: 'travel',
-    text: 'اللَّهُمَّ أَنْتَ الرَّفِيقُ فِي السَّفَرِ، وَالْخَلِيفَةُ فِي الْأَهْلِ.',
-    translation: 'O Allah, You are the Companion during travel and the Guardian of the family.',
-    reference: 'رواه مسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها عند السفر.',
     count: 1,
   },
   {
     id: 'tr7',
     category: 'travel',
-    text: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ وَعْثَاءِ السَّفَرِ، وَكَآبَةِ الْمُنْقَلَبِ، وَحُورِ الْعَيْنِ، وَمِنَ الضَّرَاءِ الْمُفَاقِدِ.',
-    translation: 'O Allah, I seek refuge in You from the hardships of travel, the grief of return, and the sorrow of separation, and from the evil of the deprived.',
-    reference: 'رواه مسلم',
-    benefit: 'يقال عند الرجوع من السفر.',
     count: 1,
   },
   {
     id: 'tr8',
     category: 'travel',
-    text: 'آيِبُونَ، تَائِبُونَ، عَابِدُونَ، لِرَبِّنَا حَامِدُونَ.',
     translation: 'Returning, repenting, worshipping, and praising our Lord.',
-    reference: 'رواه مسلم',
-    benefit: 'يقال عند الرجوع من السفر.',
     count: 3,
   },
 
@@ -1351,10 +1181,7 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'w6',
     category: 'witr',
-    text: 'اللَّهُمَّ إِنِّي أَعُوذُ بِرِضَاكَ مِنْ سَخَطِكَ، وَبِمُعَافَاتِكَ مِنْ عُقُوبَتِكَ، وَأَعُوذُ بِكَ مِنْكَ، لَا أُحْصِي ثَنَاءً عَلَيْكَ أَنْتَ كَمَا أَثْنَيْتَ عَلَى نَفْسِكَ.',
     translation: 'O Allah, I seek refuge in Your pleasure from Your wrath, and in Your forgiveness from Your punishment, and I seek refuge in You from You. I cannot enumerate Your praise. You are as You have praised Yourself.',
-    reference: 'رواه أبو داود والترمذي',
-    benefit: 'كان النبي صلى الله عليه وسلم يقولها في الوتر.',
     count: 1,
   },
 
@@ -1364,73 +1191,48 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'ts1',
     category: 'tasbih',
-    text: 'سُبْحَانَ اللهِ.',
     translation: 'Glory be to Allah.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'تعدل عشر رقاب، وكُتبت له مائة حسنة، ومُحيت عنه مائة سيئة.',
     count: 33,
   },
   {
     id: 'ts2',
     category: 'tasbih',
-    text: 'الْحَمْدُ لِلَّهِ.',
     translation: 'Praise be to Allah.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'حبيبتان إلى الرحمن، خفيفتان على اللسان، ثقيلتان في الميزان.',
     count: 33,
   },
   {
     id: 'ts3',
     category: 'tasbih',
-    text: 'اللَّهُ أَكْبَرُ.',
     translation: 'Allah is the Greatest.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'حبّبت إلى الرحمن، خفيفة على اللسان، ثقيلة في الميزان.',
     count: 33,
   },
   {
     id: 'ts4',
     category: 'tasbih',
-    text: 'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.',
     translation: 'There is no deity but Allah alone, with no partner. His is the dominion and to Him is praise, and He is over all things competent.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كانت له عدل عشر رقاب.',
     count: 10,
   },
   {
     id: 'ts5',
     category: 'tasbih',
-    text: 'سُبْحَانَ اللهِ وَبِحَمْدِهِ.',
     translation: 'Glory be to Allah and His is the praise.',
-    reference: 'رواه مسلم',
-    benefit: 'حطت خطاياه وإن كانت مثل زبد البحر.',
     count: 100,
   },
   {
     id: 'ts6',
     category: 'tasbih',
-    text: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللهِ.',
     translation: 'There is no power nor strength except with Allah.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كنز من كنوز الجنة.',
     count: 100,
   },
   {
     id: 'ts7',
     category: 'tasbih',
-    text: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ.',
-    translation: 'O Allah, send blessings upon Muhammad and the family of Muhammad.',
-    reference: 'رواه مسلم',
-    benefit: 'صلى الله عليه بها مرة صلى الله عليه بها عشر.',
     count: 10,
   },
   {
     id: 'ts8',
     category: 'tasbih',
-    text: 'أَسْتَغْفِرُ اللهَ.',
     translation: 'I ask Allah for forgiveness.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كان النبي صلى الله عليه وسلم يستغفر الله في اليوم أكثر من سبعين مرة.',
     count: 100,
   },
   {
@@ -1445,10 +1247,17 @@ export const DHIKR_LIST: Dhikr[] = [
   {
     id: 'ts10',
     category: 'tasbih',
-    text: 'سُبْحَانَ اللهِ الْعَظِيمِ وَبِحَمْدِهِ.',
     translation: 'Glory be to Allah, the Magnificent, and His is the praise.',
-    reference: 'رواه البخاري ومسلم',
-    benefit: 'كانت له عدل عشر رقاب، وكُتبت له مائة حسنة.',
     count: 100,
   },
 ];
+
+export const DHIKR_LIST: Dhikr[] = RAW_DHIKR_LIST.map((d) => {
+  const source = (sources as Record<string, { hadith: string; text?: string; grade: string; takhrij: string }>)[d.id];
+  return {
+    ...d,
+    text: source?.text ?? d.text ?? '',
+    reference: source ? [source.grade, source.takhrij].join('، ') : d.reference ?? '',
+    source: source && { hadithId: source.hadith, verbatim: !!source.text },
+  };
+});

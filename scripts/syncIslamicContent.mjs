@@ -30,6 +30,14 @@ const QURAN_TEXTS = [
   { key: 'english_saheeh', kind: 'translation', language: 'en' },
   { key: 'english_rwwad', kind: 'translation', language: 'en' },
   { key: 'arabic_moyassar', kind: 'tafsir', language: 'ar' },
+  {
+    key: 'arabic_mokhtasar',
+    kind: 'tafsir',
+    language: 'ar',
+    // The site's English page of this Arabic text opens with a sentence that
+    // belongs to its Turkish translation. Only the rest is a true credit.
+    wrongPublisherText: 'Turkish Translation of Al-Mukhtasar in Interpreting the Noble Quran. ',
+  },
   { key: 'arabic_seraj', kind: 'tafsir', language: 'ar' },
 ];
 const HADITH_LANGUAGES = ['ar', 'en']; // 'ar' first: the others are chunked like it
@@ -145,7 +153,7 @@ async function quranVersion(key) {
 }
 
 /** Name and publisher, word for word as on the text's own QuranEnc page. */
-async function quranPageInfo(key) {
+async function quranPageInfo(key, wrongPublisherText = '') {
   const read = async (ui) => {
     const html = await (await request(`${QURANENC}/${ui}/browse/${key}`)).text();
     const scripts = html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g);
@@ -161,13 +169,13 @@ async function quranPageInfo(key) {
   const [ar, en] = await Promise.all([read('ar'), read('en')]);
   return {
     name: { ar: ar.name, en: en.name },
-    publisher: { ar: ar.publisher, en: en.publisher },
+    publisher: { ar: ar.publisher, en: en.publisher.replace(wrongPublisherText, '') },
   };
 }
 
-async function syncQuranText({ key, kind, language }) {
+async function syncQuranText({ key, kind, language, wrongPublisherText }) {
   const before = await quranVersion(key);
-  const page = await quranPageInfo(key);
+  const page = await quranPageInfo(key, wrongPublisherText);
   const numbers = Array.from({ length: TOTAL_SURAS }, (_, i) => i + 1);
 
   // Read through the API: it is what the app itself uses for newer versions,
@@ -314,7 +322,17 @@ async function syncHadith() {
     return { id, parentId: c.parent_id ? String(c.parent_id) : null, title };
   });
 
-  return { chunks: chunkCount, categories: writeContent('hadith/categories.json', categories), languages };
+  // Ids ascend, so the first id of every chunk is enough to find any hadith.
+  const ids = dbs.ar.rows.map((r) => Number(r.id));
+  assert(ids.every((id, i) => i === 0 || id > ids[i - 1]), 'HadeethEnc: ids are not in ascending order');
+  const chunkStarts = ids.filter((_, i) => i % HADITHS_PER_CHUNK === 0);
+
+  return {
+    chunks: chunkCount,
+    chunkStarts,
+    categories: writeContent('hadith/categories.json', categories),
+    languages,
+  };
 }
 
 /* ------------------------------ commands ------------------------------ */
@@ -353,10 +371,31 @@ function verifyFiles(manifest) {
   return broken.length === 0;
 }
 
+/**
+ * src/data/adhkarSources.json quotes hadiths next to the adhkar. The quotes,
+ * grades and references must stay word for word as published.
+ */
+function verifyAdhkar(manifest) {
+  const hadiths = new Map(
+    manifest.hadith.languages.ar.files
+      .flatMap(({ path }) => JSON.parse(readFileSync(join(CONTENT_DIR, path), 'utf8')))
+      .map((h) => [h.id, h])
+  );
+  const sources = JSON.parse(readFileSync(join(DATA_DIR, 'adhkarSources.json'), 'utf8'));
+  const broken = Object.entries(sources).filter(([, s]) => {
+    const h = hadiths.get(s.hadith);
+    return !h || h.grade !== s.grade || h.attribution !== s.takhrij || !h.hadeeth.includes(s.text ?? '');
+  });
+  for (const [id, s] of broken) {
+    console.error(`✗ adhkarSources.json: "${id}" does not match hadith ${s.hadith} any more`);
+  }
+  return broken.length === 0;
+}
+
 async function check({ allowOffline }) {
   const manifest = readManifest();
   assert(manifest, 'No content manifest. Run: npm run content:sync');
-  if (!verifyFiles(manifest)) return 1;
+  if (!verifyFiles(manifest) || !verifyAdhkar(manifest)) return 1;
 
   let versions;
   try {
@@ -409,7 +448,7 @@ async function sync({ force }) {
   for (const l of Object.values(hadith.languages)) {
     console.log(`✓ hadith/${l.language} v${l.version} (${l.count})`);
   }
-  return 0;
+  return verifyAdhkar({ hadith }) ? 0 : 1;
 }
 
 const args = new Set(process.argv.slice(2));

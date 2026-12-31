@@ -60,6 +60,16 @@ export interface HadithTag {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+/** Days since 1970 in the user's own calendar day. */
+const today = (): number => {
+  const now = new Date();
+  return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY);
+};
+
+/** "الفضائل والآداب" */
+const VIRTUES_CATEGORY = '5';
+/** Longer ones are skipped, never shortened. */
+const MAX_BENEFIT_LENGTH = 180;
 
 export class HadithService {
   private searchIndex = new WeakMap<Hadith, string>();
@@ -96,10 +106,13 @@ export class HadithService {
     );
   }
 
+  getById(id: string, language: HadithLanguage): Promise<Hadith | null> {
+    return this.provider.getById(id, language);
+  }
+
   /** The same hadith all day long, without loading the whole collection. */
   async getHadithOfTheDay(language: HadithLanguage): Promise<Hadith> {
-    const now = new Date();
-    const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY);
+    const day = today();
     const { chunkCount } = this.provider;
     // Some chunks can be empty in a language with few translations.
     for (let i = 0; i < chunkCount; i++) {
@@ -107,6 +120,28 @@ export class HadithService {
       if (chunk.length > 0) return chunk[Math.floor(day / chunkCount) % chunk.length];
     }
     throw new Error(`No hadiths in language ${language}`);
+  }
+
+  /**
+   * One published benefit, whole, from an authentic hadith on virtues and
+   * manners. Half the collection away from the hadith of the day.
+   */
+  async getBenefitOfTheDay(language: HadithLanguage): Promise<{ hadith: Hadith; benefit: string }> {
+    const day = today();
+    const { chunkCount } = this.provider;
+    const virtues = this.withDescendants(VIRTUES_CATEGORY, await this.provider.getCategories());
+    for (let i = 0; i < chunkCount; i++) {
+      const chunk = await this.provider.getChunk((day + (chunkCount >> 1) + i) % chunkCount, language);
+      const benefits = chunk
+        .filter((h) => SAHIH.test(h.original.grade) && h.categories.some((c) => virtues.has(c)))
+        .flatMap((hadith) =>
+          hadith.text.hints
+            .filter((b) => b.length >= 25 && b.length <= MAX_BENEFIT_LENGTH)
+            .map((benefit) => ({ hadith, benefit }))
+        );
+      if (benefits.length > 0) return benefits[Math.floor(day / chunkCount) % benefits.length];
+    }
+    throw new Error(`No benefits in language ${language}`);
   }
 
   private matches(h: Hadith, words: string[]): boolean {

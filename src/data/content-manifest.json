@@ -67,6 +67,28 @@
       }
     },
     {
+      "key": "arabic_mokhtasar",
+      "kind": "tafsir",
+      "language": "ar",
+      "direction": "rtl",
+      "name": {
+        "ar": "اللغة العربية - المختصر في تفسير القرآن الكريم",
+        "en": "Arabic language - Al-Mukhtsar in Interpreting the Noble Quran"
+      },
+      "publisher": {
+        "ar": "المختصر في تفسير القرآن الكريم باللغة العربية، صادرة عن مركز تفسير للدراسات القرآنية.",
+        "en": "Issued by Tafsir Center for Quranic Studies"
+      },
+      "version": "1.0.0",
+      "lastUpdate": "2017-02-14T21:00:00.000Z",
+      "fetchedAt": "2026-12-31T19:07:29.823Z",
+      "sourceUrl": "https://quranenc.com/en/browse/arabic_mokhtasar",
+      "file": {
+        "path": "quran/arabic_mokhtasar.json",
+        "sha256": "8a0ce16d85bcdd25b6262a3a30334e52c06279046baf182e2e605c132884cd55"
+      }
+    },
+    {
       "key": "arabic_seraj",
       "kind": "tafsir",
       "language": "ar",
@@ -91,6 +113,36 @@
   ],
   "hadith": {
     "chunks": 28,
+    "chunkStarts": [
+      1751,
+      3054,
+      3287,
+      3480,
+      3733,
+      4301,
+      4946,
+      5412,
+      5806,
+      6015,
+      6331,
+      8302,
+      8928,
+      10576,
+      10945,
+      11270,
+      58194,
+      65023,
+      65151,
+      65280,
+      65409,
+      65537,
+      65665,
+      65793,
+      65921,
+      66049,
+      66179,
+      66308
+    ],
     "categories": {
       "path": "hadith/categories.json",
       "sha256": "6963dc9388a74b188a55d70f0e45e00a3f1283c12863f77044e68b29d872220b"
