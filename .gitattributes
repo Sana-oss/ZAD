@@ -1,4 +1,3 @@
-*.otf binary
-*.ttf binary
-*.woff2 binary
-*.woff binary
+# Published texts: keep the bytes exactly as downloaded (checksums in the manifest).
+src/data/content/** -text
+src/data/content-manifest.json -text

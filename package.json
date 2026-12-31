@@ -7,6 +7,8 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
+    "content:sync": "node --no-warnings scripts/syncIslamicContent.mjs",
+    "content:check": "node --no-warnings scripts/syncIslamicContent.mjs --check",
     "icons": "node scripts/generate-icons.mjs",
     "start": "vite preview --port=3000 --host=0.0.0.0",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
