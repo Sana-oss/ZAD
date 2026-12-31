@@ -521,7 +521,7 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
             <button
               onClick={handleDownloadImage}
               disabled={isGeneratingImage}
-              className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-white px-6 py-3 font-semibold shadow-md hover:bg-emerald-700 transition-all active-press disabled:opacity-50"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-surface border border-border-custom text-primary px-6 py-3 font-semibold shadow-sm hover:border-primary/40 transition-all active-press disabled:opacity-50"
             >
               {isGeneratingImage ? (
                 <Loader className="h-5 w-5 animate-spin" />
@@ -534,7 +534,7 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
             <button
               onClick={handleShareImage}
               disabled={isGeneratingImage}
-              className="flex items-center justify-center gap-2 rounded-2xl bg-blue-600 text-white px-6 py-3 font-semibold shadow-md hover:bg-blue-700 transition-all active-press disabled:opacity-50"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-surface border border-border-custom text-primary px-6 py-3 font-semibold shadow-sm hover:border-primary/40 transition-all active-press disabled:opacity-50"
             >
               {isGeneratingImage ? (
                 <Loader className="h-5 w-5 animate-spin" />

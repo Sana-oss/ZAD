@@ -275,7 +275,7 @@ export const PrayerTimesCard: React.FC = () => {
         </div>
         <button
           id="btn-open-compass"
-          onClick={() => document.getElementById('prayer-qibla-section')?.scrollIntoView({ behavior: 'smooth' })}
+          onClick={() => document.getElementById('qibla-calculation-panel')?.scrollIntoView({ behavior: 'smooth' })}
           className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-muted border border-border-custom text-sm font-medium text-text-primary transition-colors hover:bg-primary-hover/70"
         >
           <Compass className="w-4 h-4 text-primary" />

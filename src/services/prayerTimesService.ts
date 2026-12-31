@@ -568,6 +568,46 @@ const formatCountdown = (ms: number): string => {
   return `${h}:${m}:${s}`;
 };
 
+/** Where a moment falls among the five prayers of its day. */
+export interface PrayerMoment {
+  /** The five prayers: sunrise ends the time of Fajr but is not a prayer. */
+  prayers: PrayerTime[];
+  next: PrayerTime;
+  /** Whole minutes until `next`, rounded up. */
+  minutesLeft: number;
+  /** 0 at the previous prayer, 1 at the next one. */
+  progress: number;
+  /** Prayers of the day already called, without `next`. */
+  passed: PrayerTime['id'][];
+}
+
+const DAY_MS = 24 * 3600000;
+
+export const getPrayerMoment = (
+  { prayers: all, dateKey, timezone }: PrayerTimesData,
+  now: Date,
+): PrayerMoment => {
+  const prayers = all.filter((p) => p.id !== 'sunrise');
+  const nowMs = now.getTime();
+  const instants = prayers.map((p) => prayerInstantMs(dateKey, p.time, timezone));
+  const index = instants.findIndex((t) => t > nowMs);
+  const last = instants.length - 1;
+
+  // Outside the day's prayers, the neighbour is a day away: today's time for
+  // it is within a minute or two.
+  const nextIndex = index === -1 ? 0 : index;
+  const nextMs = index === -1 ? instants[0] + DAY_MS : instants[index];
+  const previousMs = index === -1 ? instants[last] : index === 0 ? instants[last] - DAY_MS : instants[index - 1];
+
+  return {
+    prayers,
+    next: prayers[nextIndex],
+    minutesLeft: Math.ceil((nextMs - nowMs) / 60000),
+    progress: Math.min(1, Math.max(0, (nowMs - previousMs) / (nextMs - previousMs))),
+    passed: prayers.filter((_, i) => i !== nextIndex && instants[i] <= nowMs).map((p) => p.id),
+  };
+};
+
 export class PrayerTimesService {
   provider = new AladhanPrayerTimesProvider();
   geolocation = new GeolocationService();

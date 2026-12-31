@@ -10,6 +10,7 @@ import { HomeSection } from './components/HomeSection';
 import { AdhkarListPage } from './components/AdhkarListPage';
 import { QuranSection } from './components/QuranSection';
 import { HadithSection } from './components/HadithSection';
+import { PremiumQuotesSection } from './components/PremiumQuotesSection';
 import { PrayerTimesCard } from './components/PrayerTimesCard';
 import { SettingsSection } from './components/SettingsSection';
 import { ContentSources } from './components/content/ContentSources';
@@ -39,7 +40,12 @@ const AppContent: React.FC = () => {
       case 'quran':
         return <QuranSection />;
       case 'hadith':
-        return <HadithSection />;
+        return (
+          <>
+            <HadithSection />
+            <PremiumQuotesSection embedded />
+          </>
+        );
       case 'prayer':
         return (
           <div className="mx-auto max-w-xl px-4 py-8" id="prayer-page-wrapper">
