@@ -6,6 +6,9 @@ import { DEFAULT_METHOD, migrateStoredMethod } from '../services/prayerTimesServ
 interface AppContextType {
   activeTab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith' | 'sources';
   setActiveTab: (tab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith' | 'sources') => void;
+  /** Hadith of a tapped reminder, shown at the top of the hadith tab. */
+  openHadithId: string | null;
+  setOpenHadithId: (id: string | null) => void;
   activeCategory: DhikrCategory | null;
   setActiveCategory: (cat: DhikrCategory | null) => void;
   settings: UserSettings;
@@ -58,8 +61,9 @@ const DEFAULT_SETTINGS: UserSettings = {
     maghrib: true,
     isha: true,
   },
-  adhkarNotifications: true,
-  generalNotifications: false,
+  fridayReminder: true,
+  ramadanReminders: true,
+  ramadanShift: 0,
   favorites: [],
   favoriteHadiths: [],
   quranTranslation: DEFAULT_TRANSLATION,
@@ -93,6 +97,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTab] = useState<'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith' | 'sources'>('home');
+  const [openHadithId, setOpenHadithId] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<DhikrCategory | null>(null);
   const [quranSearchQuery, setQuranSearchQuery] = useState('');
   const [quranContinueTarget, setQuranContinueTarget] = useState<{ surahNumber: number; verseNumber: number } | null>(null);
@@ -256,6 +261,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         activeTab,
         setActiveTab,
+        openHadithId,
+        setOpenHadithId,
         activeCategory,
         setActiveCategory,
         settings,

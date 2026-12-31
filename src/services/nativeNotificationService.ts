@@ -1,9 +1,12 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import {
   LocalNotifications,
   type LocalNotification,
   type PermissionStatus,
 } from '@capacitor/local-notifications';
+import { sourceLine } from './content/attribution';
+import { hadithService } from './HadithService';
+import { buildReminders, dayNumber, SAMPLE_REMINDERS, type Reminder, type ReminderInput } from './reminders';
 import { DEFAULT_NOTIF_PREFS, zonedWallClockToDate, type PrayerTimesData } from './prayerTimesService';
 import type { UserSettings } from '../types';
 
@@ -12,11 +15,13 @@ import type { UserSettings } from '../types';
 // id (and add the old one to LEGACY_CHANNEL_IDS) whenever the sound must change.
 const ANDROID_CHANNEL_ID = 'prayer_times_adhan_v2';
 const LEGACY_CHANNEL_IDS = ['prayer_times', 'prayer_times_adhan'];
-// Reserved id for the settings "test notification"; outside the range used by
-// notificationId() (dayIndex * 100 + n, roughly 2e6) and within int32.
+// Reminders ring with the phone's own notification sound, never the adhan.
+const REMINDER_CHANNEL_ID = 'reminders_v1';
+// Ids from here up are for the settings test buttons; outside the range used by
+// the schedule (dayIndex * 100 + n, roughly 2e6) and within int32.
 const TEST_NOTIFICATION_ID = 2_000_000_000;
-/** How many days ahead prayer notifications are scheduled. */
-export const SCHEDULE_DAYS = 7;
+/** How many days ahead notifications are scheduled. */
+export const SCHEDULE_DAYS = 14;
 // Adhan audio shipped in android/app/src/main/res/raw. Capacitor strips the
 // extension; missing files fall back to the system notification sound.
 const ANDROID_CHANNEL_SOUND = 'makkah';
@@ -29,11 +34,11 @@ export const isNativePlatform = (): boolean => Capacitor.isNativePlatform();
 
 const cancelAllNative = async (): Promise<void> => {
   const { notifications } = await LocalNotifications.getPending();
-  // Leave a pending test notification alone: it is not part of the schedule.
-  const prayer = notifications.filter((n) => n.id !== TEST_NOTIFICATION_ID);
-  if (prayer.length > 0) {
+  // Leave pending test notifications alone: they are not part of the schedule.
+  const scheduled = notifications.filter((n) => n.id < TEST_NOTIFICATION_ID);
+  if (scheduled.length > 0) {
     await LocalNotifications.cancel({
-      notifications: prayer.map((n) => ({ id: n.id })),
+      notifications: scheduled.map((n) => ({ id: n.id })),
     });
   }
 };
@@ -75,21 +80,44 @@ const createPrayerChannel = async (): Promise<void> => {
   });
 };
 
-export const cancelPrayerNotifications = async (): Promise<void> => {
-  if (!isNativePlatform()) return;
-  await cancelAllNative();
+// One at a time: a switch turned off while a schedule is being written must win.
+let queue: Promise<unknown> = Promise.resolve();
+const inTurn = (task: () => Promise<void>): Promise<void> => {
+  const run = queue.then(task);
+  queue = run.catch(() => undefined);
+  return run;
 };
 
-export interface NativePrayerInput {
+export const cancelNotifications = async (): Promise<void> => {
+  if (!isNativePlatform()) return;
+  await inTurn(cancelAllNative);
+};
+
+const createReminderChannel = async (): Promise<void> => {
+  if (Capacitor.getPlatform() !== 'android') return;
+  await LocalNotifications.createChannel({
+    id: REMINDER_CHANNEL_ID,
+    name: 'تذكيرات الجمعة ورمضان',
+    description: 'حديث الجمعة والتذكير قبل الصلاة في رمضان',
+    importance: 3,
+    visibility: 1,
+    vibration: true,
+  });
+};
+
+export interface ScheduleInput {
   /**
    * Timetables for consecutive days starting today, each fetched separately
    * for its own date so times do not drift day to day.
    */
   days: PrayerTimesData[];
+  /** Adhan notifications at the prayer times. */
+  prayers: boolean;
   prefs?: UserSettings['prayerNotificationPrefs'];
+  reminders: Omit<ReminderInput, 'days'>;
 }
 
-const buildNotifications = (input: NativePrayerInput): LocalNotification[] => {
+const buildAdhanNotifications = (input: ScheduleInput): LocalNotification[] => {
   const prefs = input.prefs ?? DEFAULT_NOTIF_PREFS;
   const now = Date.now();
   const list: LocalNotification[] = [];
@@ -103,7 +131,8 @@ const buildNotifications = (input: NativePrayerInput): LocalNotification[] => {
       const at = zonedWallClockToDate(data.dateKey, p.time, data.timezone);
       if (Number.isNaN(at.getTime())) continue;
       if (at.getTime() <= now) continue;
-      const dayIndex = Math.floor(at.getTime() / 86400000);
+      // The local date: two Fajrs can fall on the same UTC day.
+      const dayIndex = dayNumber(data.dateKey);
       list.push({
         id: notificationId(dayIndex, p.id),
         title: `${TITLE_PREFIX}${p.nameAr}`,
@@ -117,28 +146,63 @@ const buildNotifications = (input: NativePrayerInput): LocalNotification[] => {
   return list;
 };
 
-export const schedulePrayerNotifications = async (
-  input: NativePrayerInput
-): Promise<void> => {
-  if (!isNativePlatform()) return;
-  if (!(await ensureNativeNotificationPermission())) return;
-  await createPrayerChannel();
-  await cancelAllNative();
-  const notifications = buildNotifications(input);
-  if (notifications.length === 0) return;
-  await LocalNotifications.schedule({ notifications });
+/** The hadith whole, as published, with its grade, takhrij and source. */
+const toNotification = async (r: Reminder): Promise<LocalNotification> => {
+  const hadith = await hadithService.getById(r.hadithId, 'ar');
+  if (!hadith) throw new Error(`Hadith ${r.hadithId} is not bundled`);
+  const { text, attribution } = hadith;
+  return {
+    id: r.id,
+    title: r.title,
+    body: r.body,
+    largeBody: `${text.hadeeth}\n\n${text.grade}، ${text.takhrij}\n${sourceLine(attribution, 'ar')}`,
+    schedule: { at: r.at, allowWhileIdle: true },
+    channelId: REMINDER_CHANNEL_ID,
+    extra: { hadithId: r.hadithId },
+  };
 };
 
-export const reschedulePrayerNotifications = async (
-  input: NativePrayerInput
-): Promise<void> => {
+/** Replaces everything scheduled with the adhan notifications and reminders of these days. */
+export const syncNotifications = async (input: ScheduleInput): Promise<void> => {
   if (!isNativePlatform()) return;
+  await inTurn(() => replaceSchedule(input));
+};
+
+const replaceSchedule = async (input: ScheduleInput): Promise<void> => {
   if (!(await ensureNativeNotificationPermission())) {
     await cancelAllNative();
     return;
   }
-  await schedulePrayerNotifications(input);
+  const reminders = await Promise.all(
+    buildReminders({ days: input.days, ...input.reminders }).map(toNotification)
+  );
+  const notifications = [...(input.prayers ? buildAdhanNotifications(input) : []), ...reminders];
+  await createPrayerChannel();
+  await createReminderChannel();
+  await cancelAllNative();
+  if (notifications.length > 0) await LocalNotifications.schedule({ notifications });
 };
+
+/** One Friday and one Ramadan reminder, a minute from now. False when not permitted. */
+export const scheduleSampleReminders = async (): Promise<boolean> => {
+  if (!isNativePlatform()) return false;
+  if (!(await ensureNativeNotificationPermission())) return false;
+  await createReminderChannel();
+  const at = new Date(Date.now() + 60_000);
+  await LocalNotifications.schedule({
+    notifications: await Promise.all(
+      SAMPLE_REMINDERS.map((r, i) => toNotification({ ...r, at, id: TEST_NOTIFICATION_ID + 1 + i }))
+    ),
+  });
+  return true;
+};
+
+/** Calls back with the hadith of a tapped reminder, also when the tap started the app. */
+export const onReminderTap = (open: (hadithId: string) => void): Promise<PluginListenerHandle> =>
+  LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
+    const id: unknown = notification.extra?.hadithId;
+    if (typeof id === 'string') open(id);
+  });
 
 /**
  * Schedules a single notification one minute from now on the real adhan

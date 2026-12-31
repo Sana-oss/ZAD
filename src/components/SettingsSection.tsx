@@ -6,6 +6,7 @@ import {
   ensureNativeNotificationPermission,
   scheduleTestNotification,
 } from '../services/nativeNotificationService';
+import { ReminderSettings } from './ReminderSettings';
 import { GetZadSection } from './GetZadSection';
 import { ContentSettingsCard } from './content/ContentSettingsCard';
 import { Sun, Moon, Bell, Sparkles } from 'lucide-react';
@@ -200,47 +201,7 @@ export const SettingsSection: React.FC = () => {
               </div>
             )}
 
-            {/* Adhkar alerts */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-surface-muted/10 border border-border-custom/30" id="notif-row-adhkar">
-              <button
-                onClick={() => updateSettings({ adhkarNotifications: !settings.adhkarNotifications })}
-                className={`w-11 h-6 flex items-center rounded-full p-0.5 transition-all duration-300 ${
-                  settings.adhkarNotifications ? 'bg-primary justify-end' : 'bg-text-secondary/20 justify-start'
-                }`}
-                id="switch-notif-adhkar"
-                role="switch"
-                aria-checked={settings.adhkarNotifications}
-                aria-label="أذكار الصباح والمساء"
-              >
-                <span className="h-5 w-5 rounded-full bg-white shadow-sm" />
-              </button>
-              
-              <div className="text-right" id="notif-texts-adhkar">
-                <span className="arabic-text font-bold text-sm block text-text-primary">أذكار الصباح والمساء</span>
-                <span className="arabic-text text-[10px] font-semibold text-text-secondary mt-0.5 block">تذكير يومي بقراءة أذكار الصباح والمساء</span>
-              </div>
-            </div>
-
-            {/* General alerts */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-surface-muted/10 border border-border-custom/30" id="notif-row-general">
-              <button
-                onClick={() => updateSettings({ generalNotifications: !settings.generalNotifications })}
-                className={`w-11 h-6 flex items-center rounded-full p-0.5 transition-all duration-300 ${
-                  settings.generalNotifications ? 'bg-primary justify-end' : 'bg-text-secondary/20 justify-start'
-                }`}
-                id="switch-notif-general"
-                role="switch"
-                aria-checked={settings.generalNotifications}
-                aria-label="تنبيهات عامة"
-              >
-                <span className="h-5 w-5 rounded-full bg-white shadow-sm" />
-              </button>
-              
-              <div className="text-right" id="notif-texts-general">
-                <span className="arabic-text font-bold text-sm block text-text-primary">تنبيهات عامة</span>
-                <span className="arabic-text text-[10px] font-semibold text-text-secondary mt-0.5 block">إشعار بأخبار وتحديثات تطبيق زاد</span>
-              </div>
-            </div>
+            {Capacitor.isNativePlatform() && <ReminderSettings />}
 
           </div>
         </div>
