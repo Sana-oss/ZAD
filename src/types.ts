@@ -24,6 +24,8 @@ export interface Dhikr {
   benefit?: string;
   count: number;
   category: DhikrCategory;
+  /** The HadeethEnc hadith behind it. */
+  source: { hadithId: string; /** quoted word for word */ verbatim: boolean };
 }
 
 export interface Category {
@@ -64,17 +66,6 @@ export interface PrayerLocation {
   latitude: number;
   longitude: number;
   cityName?: string;
-}
-
-export interface QuranSurah {
-  number: number;
-  name: string;
-  englishName: string;
-  revelationType: 'Meccan' | 'Medinan' | 'مكية' | 'مدنية';
-  verses: {
-    number: number;
-    text: string;
-  }[];
 }
 
 /** A label the source publishes in both interface languages. */

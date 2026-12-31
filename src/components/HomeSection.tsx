@@ -7,14 +7,13 @@ import { StatsSection } from './StatsSection';
 import { PrayerTimesCard } from './PrayerTimesCard';
 import { PremiumQuotesSection } from './PremiumQuotesSection';
 import { CATEGORIES } from '../data/adhkar';
-import { getDailyTip } from '../data/dailyTips';
-import { Sun, Moon, Bed, Compass, Heart, Home, DoorOpen, UtensilsCrossed, Smile, Droplets, HeartPulse, Shield, Search, Plane, Sparkles, Flame, Lightbulb, CalendarDays } from 'lucide-react';
+import { BenefitOfTheDay } from './BenefitOfTheDay';
+import { Sun, Moon, Bed, Compass, Heart, Home, DoorOpen, UtensilsCrossed, Smile, Droplets, HeartPulse, Shield, Search, Plane, Sparkles, Flame, CalendarDays } from 'lucide-react';
 
 export const HomeSection: React.FC = () => {
   const { settings, setActiveTab, setActiveCategory } = useApp();
 
   const isAr = settings.language === 'ar';
-  const todayTip = getDailyTip();
 
   const getHijriDate = () => {
     try {
@@ -148,27 +147,7 @@ export const HomeSection: React.FC = () => {
             {/* Continue Reading Quran progress */}
             <QuranProgressCard />
 
-            {/* Daily Tip Card — two-tone split */}
-            <div
-              className="group relative flex flex-col overflow-hidden rounded-3xl border border-border-custom shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:flex-row"
-              id="daily-tip-card"
-            >
-              {/* Teal icon band */}
-              <div className="relative flex items-center justify-center bg-[#005c55] px-4 py-5 sm:w-28 sm:shrink-0">
-                <div className="pointer-events-none absolute -left-8 -top-8 h-24 w-24 rounded-full bg-white/10 blur-2xl" />
-                <Lightbulb className="relative h-10 w-10 text-accent-gold drop-shadow" />
-              </div>
-
-              {/* Content side */}
-              <div className="relative flex flex-1 flex-col justify-center bg-surface p-5">
-                <span className="arabic-text mb-2 text-xs font-bold uppercase tracking-wide text-amber-700">
-                  {isAr ? 'نصيحة اليوم' : 'Tip of the Day'}
-                </span>
-                <p className="arabic-text text-sm leading-relaxed text-text-primary">
-                  {isAr ? todayTip.textAr : todayTip.textEn}
-                </p>
-              </div>
-            </div>
+            <BenefitOfTheDay />
 
           </div>
 

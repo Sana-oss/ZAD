@@ -33,9 +33,13 @@ export interface HadithManifestEntry {
 }
 
 interface ContentManifest {
+  /** The Uthmani text from Quran.com, and its everyday spelling to search in. */
+  mushaf: { sourceUrl: string; fetchedAt: string; file: ContentFile; searchFile: ContentFile };
   quran: QuranManifestEntry[];
   hadith: {
     chunks: number;
+    /** First hadith id of every chunk, ascending. */
+    chunkStarts: number[];
     categories: ContentFile;
     languages: Record<HadithLanguage, HadithManifestEntry>;
   };
