@@ -1,9 +1,9 @@
 /*
  * Generates every ZAD icon from a single vector definition.
  *
- * The mark is a Rub el Hizb (۞) — the eight-pointed seal used in the Quran to
- * mark each hizb. Two squares, one rotated 45°, unioned into an eight-pointed
- * star, with a circular counter and a gold centre dot.
+ * The mark is the word زاد in square Kufic: a 7×7 grid where every stroke and
+ * every gap is one unit wide. The bowl of the zay runs under the other letters,
+ * and its dot is a gold rhombus, the dot a reed pen makes.
  *
  * Outputs (all overwritten on every run):
  *   public/icons/*.png            PWA + maskable + apple-touch icons
@@ -12,6 +12,8 @@
  *   android/.../mipmap-<density>/ic_launcher[_round|_foreground].png
  *   android/.../drawable-<config>/splash.png
  *   android/.../drawable-v24/ic_launcher_foreground.xml
+ *   android/.../drawable/ic_launcher_monochrome.xml   themed icon (Android 13+)
+ *   android/.../drawable/ic_stat_zad.xml              notification icon
  *
  * No image dependency: the rasterizer below is a supersampled, anti-aliased
  * scanline renderer writing PNGs through a tiny built-in encoder.
@@ -28,23 +30,24 @@ const ICONS_DIR = path.join(PUBLIC_DIR, 'icons');
 const RES_DIR = path.join(ROOT, 'android', 'app', 'src', 'main', 'res');
 
 /* ------------------------------------------------------------------ */
-/* Palette — kept in sync with src/index.css                             */
+/* Palette                                                              */
 /* ------------------------------------------------------------------ */
-const GREEN = [0x3a, 0x5a, 0x40, 255];
-const CREAM = [0xf9, 0xf8, 0xf4, 255];
-const WHITE = [255, 255, 255, 255];
-const GOLD = [0xd4, 0xa0, 0x17, 255];
+const IVORY = [0xf6, 0xef, 0xdf, 255]; // also values/ic_launcher_background.xml
+const INK = [0x2f, 0x4f, 0x37, 255];
+const GOLD = [0xc4, 0x85, 0x1a, 255];
+const CREAM = [0xf9, 0xf8, 0xf4, 255]; // the app's own background, for the splash
+const hex = ([r, g, b]) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
 
 /* ------------------------------------------------------------------ */
-/* Geometry                                                             */
+/* Geometry — mirrored in src/components/ZadMark.tsx                    */
 /* ------------------------------------------------------------------ */
-// Inner radius of the eight-pointed star, as a fraction of the outer radius:
-// R / (√2 · cos 22.5°) ≈ 0.76537.  Holds because the star is the union of two
-// congruent squares sharing a centre and a circumradius.
-const INNER_RATIO = 1 / (Math.SQRT2 * Math.cos(Math.PI / 8));
-
-const HOLE_RATIO = 0.3; // counter radius, relative to the star's outer radius
-const DOT_RATIO = 0.12; // gold centre dot, relative to the star's outer radius
+const GRID = 7;
+// Corners of each letter on the grid, and the centre and radius of the dot.
+const ZAY = [[6, 2], [7, 2], [7, 7], [0, 7], [0, 6], [6, 6]];
+const ALIF = [[4, 0], [5, 0], [5, 5], [4, 5]];
+const DAL = [[1, 0], [3, 0], [3, 5], [0, 5], [0, 4], [2, 4], [2, 1], [1, 1]];
+const LETTERS = [ZAY, ALIF, DAL];
+const DOT = { x: 6.5, y: 0.5, r: 0.75 };
 
 /** Point-in-rounded-box (box centred on the origin). */
 function inRBox(dx, dy, half, rc) {
@@ -54,32 +57,32 @@ function inRBox(dx, dy, half, rc) {
   return qx <= rc && qy <= rc;
 }
 
-/** Point-in-eight-pointed-star. `dx,dy` are relative to the star's centre. */
-function inStar(dx, dy, R) {
-  const half = R / Math.SQRT2;
-  if (inRBox(dx, dy, half, 0)) return true;
-  // second square, rotated 45°
-  return inRBox((dx + dy) / Math.SQRT2, (dx - dy) / Math.SQRT2, half, 0);
-}
+/** Whether a grid point lies on a letter. The same strokes as LETTERS, as boxes. */
+const inLetters = (x, y) => {
+  const box = (x0, y0, x1, y1) => x >= x0 && x < x1 && y >= y0 && y < y1;
+  return (
+    box(6, 2, 7, 7) || box(0, 6, 7, 7) || // zay
+    box(4, 0, 5, 5) || // alif
+    box(2, 0, 3, 5) || box(1, 0, 3, 1) || box(0, 4, 3, 5) // dal
+  );
+};
+const inDot = (x, y) => Math.abs(x - DOT.x) + Math.abs(y - DOT.y) <= DOT.r;
 
 /**
  * Builds a shading function for a canvas of arbitrary aspect ratio.
  * The function receives pixel coordinates and the canvas size.
  *
  *  bg     – tile colour, or null for a transparent background
- *  ink    – colour of the star
+ *  mark   – side of the mark, relative to the shorter side of the canvas
  *  tile   – clip to a rounded square (transparent corners)
  *  round  – clip to a circle (legacy round launcher icon)
- *  detail – 'full' (counter + gold dot) | 'hole' (counter only) | 'solid'
  */
 function makeShade({
-  bg = GREEN,
-  ink = WHITE,
-  markR = 0.34,
+  bg = IVORY,
+  mark = 0.58,
   tile = false,
   tileRadius = 0.2,
   round = false,
-  detail = 'full',
 }) {
   return (px, py, w, h) => {
     const cx = w / 2;
@@ -94,21 +97,14 @@ function makeShade({
       if (!inRBox(dx, dy, min / 2, min * tileRadius)) return null;
     }
 
-    const R = min * markR;
-    if (inStar(dx, dy, R)) {
-      const d2 = dx * dx + dy * dy;
-      if (detail !== 'solid' && d2 <= (R * HOLE_RATIO) ** 2) {
-        if (detail === 'full' && d2 <= (R * DOT_RATIO) ** 2) return GOLD;
-        return bg; // counter punches through to the tile
-      }
-      return ink;
-    }
+    const unit = (min * mark) / GRID;
+    const x = dx / unit + GRID / 2;
+    const y = dy / unit + GRID / 2;
+    if (inDot(x, y)) return GOLD;
+    if (inLetters(x, y)) return INK;
     return bg;
   };
 }
-
-/** Detail level that still reads at a given nominal size. */
-const detailFor = (size) => (size >= 128 ? 'full' : size >= 40 ? 'hole' : 'solid');
 
 /* ------------------------------------------------------------------ */
 /* Minimal PNG encoder                                                  */
@@ -247,29 +243,25 @@ function writeICO(file, sizes, shadeFor) {
 /* ------------------------------------------------------------------ */
 /* SVG (favicon + shareable single-file mark)                           */
 /* ------------------------------------------------------------------ */
-function starPath(cx, cy, R, holeR) {
-  const pts = [];
-  for (let i = 0; i < 16; i++) {
-    const angle = (i * Math.PI) / 8;
-    const radius = i % 2 === 0 ? R : R * INNER_RATIO;
-    pts.push(`${(cx + radius * Math.cos(angle)).toFixed(2)} ${(cy + radius * Math.sin(angle)).toFixed(2)}`);
-  }
-  const hole = holeR
-    ? ` M${(cx - holeR).toFixed(2)} ${cy}a${holeR.toFixed(2)} ${holeR.toFixed(2)} 0 1 0 ${(holeR * 2).toFixed(2)} 0a${holeR.toFixed(2)} ${holeR.toFixed(2)} 0 1 0 ${(-holeR * 2).toFixed(2)} 0Z`
-    : '';
-  return `M${pts.join('L')}Z${hole}`;
+/** Path data of the letters and of the dot, with the mark `side` wide around the centre. */
+function markPaths(size, side) {
+  const k = side / GRID;
+  const at = ([x, y]) => `${+((x - GRID / 2) * k + size / 2).toFixed(3)} ${+((y - GRID / 2) * k + size / 2).toFixed(3)}`;
+  const poly = (pts) => `M${pts.map(at).join('L')}Z`;
+  const { x, y, r } = DOT;
+  return {
+    letters: LETTERS.map(poly).join(''),
+    dot: poly([[x, y - r], [x + r, y], [x, y + r], [x - r, y]]),
+  };
 }
 
 function writeSVG(file) {
   const size = 64;
-  const c = size / 2;
-  const R = size * 0.4;
-  const holeR = R * HOLE_RATIO;
-  const dotR = R * DOT_RATIO;
+  const { letters, dot } = markPaths(size, 42);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="زاد">
-  <rect width="${size}" height="${size}" rx="13" fill="#3A5A40"/>
-  <path d="${starPath(c, c, R, holeR)}" fill="#FFFFFF" fill-rule="evenodd"/>
-  <circle cx="${c}" cy="${c}" r="${dotR.toFixed(2)}" fill="#D4A017"/>
+  <rect width="${size}" height="${size}" rx="13" fill="${hex(IVORY)}"/>
+  <path d="${letters}" fill="${hex(INK)}"/>
+  <path d="${dot}" fill="${hex(GOLD)}"/>
 </svg>
 `;
   mkdirSync(path.dirname(file), { recursive: true });
@@ -279,28 +271,23 @@ function writeSVG(file) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Android vector drawable (foreground used by legacy/non-adaptive)     */
+/* Android vector drawables                                             */
 /* ------------------------------------------------------------------ */
-function writeVectorDrawable(file) {
-  const size = 108;
-  const c = size / 2;
-  const R = size * 0.33; // star outer radius inside the 72dp safe zone
-  const holeR = R * HOLE_RATIO;
-  const dotR = R * DOT_RATIO;
+function writeVectorDrawable(file, { size, side, ink, gold }) {
+  const { letters, dot } = markPaths(size, side);
   const xml = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Generated by scripts/generate-icons.mjs — Rub el Hizb (۞) mark. -->
+<!-- Generated by scripts/generate-icons.mjs. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="${size}dp"
     android:height="${size}dp"
     android:viewportWidth="${size}"
     android:viewportHeight="${size}">
     <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="${starPath(c, c, R, holeR)}" />
+        android:fillColor="${ink}"
+        android:pathData="${letters}" />
     <path
-        android:fillColor="#D4A017"
-        android:pathData="M${(c - dotR).toFixed(2)} ${c}a${dotR.toFixed(2)} ${dotR.toFixed(2)} 0 1 0 ${(dotR * 2).toFixed(2)} 0a${dotR.toFixed(2)} ${dotR.toFixed(2)} 0 1 0 ${(-dotR * 2).toFixed(2)} 0Z" />
+        android:fillColor="${gold}"
+        android:pathData="${dot}" />
 </vector>
 `;
   mkdirSync(path.dirname(file), { recursive: true });
@@ -316,19 +303,18 @@ console.log('PWA icons');
 mkdirSync(ICONS_DIR, { recursive: true });
 
 const pwa = [
-  { file: 'icon-192.png', size: 192, tile: true, markR: 0.335 },
-  { file: 'icon-512.png', size: 512, tile: true, markR: 0.335 },
-  { file: 'icon-maskable-192.png', size: 192, tile: false, markR: 0.32 },
-  { file: 'icon-maskable-512.png', size: 512, tile: false, markR: 0.32 },
-  { file: 'apple-touch-icon.png', size: 180, tile: false, markR: 0.31 },
+  { file: 'icon-192.png', size: 192, tile: true, mark: 0.58 },
+  { file: 'icon-512.png', size: 512, tile: true, mark: 0.58 },
+  { file: 'icon-maskable-192.png', size: 192, tile: false, mark: 0.5 },
+  { file: 'icon-maskable-512.png', size: 512, tile: false, mark: 0.5 },
+  { file: 'apple-touch-icon.png', size: 180, tile: false, mark: 0.56 },
 ];
 
 for (const t of pwa) {
   png(path.join(ICONS_DIR, t.file), t.size, t.size, makeShade({
     tile: t.tile,
     tileRadius: 0.2,
-    markR: t.markR,
-    detail: detailFor(t.size),
+    mark: t.mark,
   }));
 }
 
@@ -339,13 +325,8 @@ console.log('Favicon');
 
 // Tabs are tiny and sit on both light and dark chrome, so the favicon is a
 // full-bleed tile (no transparent corners) for maximum ink coverage.
-writeICO(path.join(PUBLIC_DIR, 'favicon.ico'), [16, 32, 48], (size) =>
-  makeShade({
-    tile: false,
-    markR: size <= 16 ? 0.42 : 0.4,
-    detail: detailFor(size),
-  })
-);
+// 7/8 of the side puts every grid line on a whole pixel at 16, 32 and 48.
+writeICO(path.join(PUBLIC_DIR, 'favicon.ico'), [16, 32, 48], () => makeShade({ mark: 0.875 }));
 writeSVG(path.join(PUBLIC_DIR, 'favicon.svg'));
 
 /* ================================================================== */
@@ -354,6 +335,9 @@ writeSVG(path.join(PUBLIC_DIR, 'favicon.svg'));
 console.log('Android launcher');
 
 // Legacy (pre-API 26) launcher bitmaps, mdpi → xxxhdpi.
+// Side of the mark on the 108dp adaptive canvas; its corners stay in the safe zone.
+const ADAPTIVE = 0.37;
+
 const LEGACY = [
   ['mipmap-mdpi', 48],
   ['mipmap-hdpi', 72],
@@ -366,27 +350,33 @@ for (const [dir, size] of LEGACY) {
   png(path.join(RES_DIR, dir, 'ic_launcher.png'), size, size, makeShade({
     tile: true,
     tileRadius: 0.18,
-    markR: 0.33,
-    detail: detailFor(size),
+    mark: 0.58,
   }));
   png(path.join(RES_DIR, dir, 'ic_launcher_round.png'), size, size, makeShade({
     round: true,
-    markR: 0.32,
-    detail: detailFor(size),
+    mark: 0.52,
   }));
   // Adaptive foreground: transparent, mark confined to the 66dp safe zone.
   const fg = Math.round((size * 108) / 48);
   png(path.join(RES_DIR, dir, 'ic_launcher_foreground.png'), fg, fg, makeShade({
     bg: null,
-    markR: 0.29,
-    detail: 'full',
+    mark: ADAPTIVE,
   }));
 }
 
-writeVectorDrawable(path.join(RES_DIR, 'drawable-v24', 'ic_launcher_foreground.xml'));
+const adaptive = { size: 108, side: 108 * ADAPTIVE };
+writeVectorDrawable(path.join(RES_DIR, 'drawable-v24', 'ic_launcher_foreground.xml'), {
+  ...adaptive,
+  ink: hex(INK),
+  gold: hex(GOLD),
+});
+// Android tints these two itself: only their shape matters.
+const white = { ink: '#FFFFFF', gold: '#FFFFFF' };
+writeVectorDrawable(path.join(RES_DIR, 'drawable', 'ic_launcher_monochrome.xml'), { ...adaptive, ...white });
+writeVectorDrawable(path.join(RES_DIR, 'drawable', 'ic_stat_zad.xml'), { size: 24, side: 19.25, ...white });
 
 /* ================================================================== */
-/* 4. Android splash screens (cream field, green mark)                 */
+/* 4. Android splash screens (cream field)                 */
 /* ================================================================== */
 console.log('Android splash');
 
@@ -407,9 +397,7 @@ const SPLASH = [
 for (const [dir, w, h] of SPLASH) {
   png(path.join(RES_DIR, dir, 'splash.png'), w, h, makeShade({
     bg: CREAM,
-    ink: GREEN,
-    markR: 0.17,
-    detail: 'full',
+    mark: 0.3,
   }));
 }
 

@@ -1,6 +1,6 @@
 // Bump the version whenever static assets change: non-navigation requests are
 // cache-first, so a returning visitor would otherwise keep the old icons.
-const CACHE = 'zad-cache-v5';
+const CACHE = 'zad-cache-v6';
 // Texts the app saved itself (src/services/content/contentCache.ts).
 const CONTENT_CACHE = 'zad-content-v1';
 

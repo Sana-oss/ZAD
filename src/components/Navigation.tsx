@@ -94,8 +94,8 @@ export const Navigation: React.FC = () => {
               className="flex items-center gap-2 group focus:outline-none"
               id="brand-logo-btn"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white shadow-sm transition-transform group-hover:scale-105 active:scale-95" id="brand-badge">
-                <ZadMark className="h-6 w-6" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f6efdf] text-[#2f4f37] shadow-sm ring-1 ring-black/10 transition-transform group-hover:scale-105 active:scale-95" id="brand-badge">
+                <ZadMark className="h-7 w-7" />
               </div>
               <div className="flex flex-col items-end leading-none" id="brand-text">
                 <span className="font-bold tracking-wider text-xl text-primary font-sans select-none">ZAD</span>

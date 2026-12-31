@@ -8,6 +8,10 @@ const config: CapacitorConfig = {
     // Serve the bundled assets over https on Android to keep cookies/storage stable.
     androidScheme: 'https',
   },
+  plugins: {
+    // res/drawable/ic_stat_zad.xml, from scripts/generate-icons.mjs.
+    LocalNotifications: { smallIcon: 'ic_stat_zad', iconColor: '#3A5A40' },
+  },
 };
 
 export default config;

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ZAD brand green; also the adaptive launcher icon background. -->
-    <color name="ic_launcher_background">#3A5A40</color>
+    <!-- Ivory; the adaptive launcher icon background. -->
+    <color name="ic_launcher_background">#F6EFDF</color>
 </resources>
