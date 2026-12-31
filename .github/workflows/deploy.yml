@@ -33,6 +33,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Test
+        run: npm test
+
       # Fails when QuranEnc/HadeethEnc published a newer version than the bundled
       # one, or when a bundled text was edited. Fix: npm run content:sync, commit.
       # An unreachable site only warns here; the Android release is strict.
