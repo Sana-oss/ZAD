@@ -31,7 +31,7 @@
 
 **Produces:** `ramadanDay(dateKey: string, shift?: number): number | null`, `fridayHadith(dateKey: string): string`, `dayNumber(dateKey: string): number`, `buildReminders(input: ReminderInput, now?: number): Reminder[]`, `SAMPLE_REMINDERS`, `Reminder {id, at, title, body, hadithId}`, `FRIDAY_HADITHS`, `RAMADAN_HADITHS`.
 
-- [ ] Write the tests, see them fail, implement, see them pass, commit.
+- [x] Write the tests, see them fail, implement, see them pass, commit.
 
 ### Task 2: Scheduling, settings and tap
 
@@ -39,8 +39,8 @@
 
 **Produces:** `syncNotifications({days, prayers, prefs, reminders})`, `scheduleSampleReminders(): Promise<boolean>`, `onReminderTap(cb: (hadithId: string) => void)`; settings `fridayReminder`, `ramadanReminders`, `ramadanShift: -1 | 0 | 1`; context `openHadithId`, `setOpenHadithId`.
 
-- [ ] Remove the two switches that do nothing. Lint, commit.
+- [x] Remove the two switches that do nothing. Lint, commit.
 
 ### Task 3: Browser check with a fake Android bridge
 
-- [ ] Friday and Ramadan dates, full hadith and source, channels, unique ids, each switch, shift, samples, tap opens the hadith, nothing on the website. `lint`, `test`, `build`, `build:native`, `content:check`.
+- [x] Friday and Ramadan dates, full hadith and source, channels, unique ids, each switch, shift, samples, tap opens the hadith, nothing on the website. `lint`, `test`, `build`, `build:native`, `content:check`.

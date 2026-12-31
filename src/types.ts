@@ -169,8 +169,12 @@ export interface UserSettings {
   prayerLocation?: PrayerLocation;
   prayerMethod?: PrayerMethodKey;
   prayerNotificationPrefs?: Record<PrayerTime['id'], boolean>;
-  adhkarNotifications: boolean;
-  generalNotifications: boolean;
+  /** Android app only: a hadith every Friday morning. */
+  fridayReminder: boolean;
+  /** Android app only: a reminder before each prayer in Ramadan. */
+  ramadanReminders: boolean;
+  /** Days the local sighting starts Ramadan after (+) or before (-) Umm al-Qura. */
+  ramadanShift: -1 | 0 | 1;
   favorites: string[]; // List of Dhikr IDs
   favoriteHadiths: string[]; // List of HadeethEnc ids
   quranProgress: {

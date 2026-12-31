@@ -9,26 +9,30 @@ import {
   dateKeyInTimeZone,
 } from '../services/prayerTimesService';
 import {
-  cancelPrayerNotifications,
-  reschedulePrayerNotifications,
+  cancelNotifications,
+  isNativePlatform,
+  onReminderTap,
   SCHEDULE_DAYS,
+  syncNotifications,
 } from '../services/nativeNotificationService';
 
 const service = new PrayerTimesService();
 
 /**
  * Native (Capacitor) counterpart to useAdhanScheduler.
- * On mobile it becomes the single source of truth for scheduled prayer
- * notifications (the JS-timer scheduler is skipped there). On web it no-ops,
+ * On mobile it becomes the single source of truth for scheduled notifications:
+ * the adhan and the Friday and Ramadan reminders (the JS-timer scheduler is skipped there). On web it no-ops,
  * leaving the existing web/PWA behavior untouched.
  */
 export const useNativePrayerNotifications = (): void => {
-  const { settings } = useApp();
+  const { settings, activeTab, setActiveTab, setOpenHadithId } = useApp();
 
   const lat = settings.prayerLocation?.latitude ?? DEFAULT_LOCATION.latitude;
   const lon = settings.prayerLocation?.longitude ?? DEFAULT_LOCATION.longitude;
   const method = settings.prayerMethod ?? DEFAULT_METHOD;
-  const enabled = settings.prayerNotifications;
+  const prayers = settings.prayerNotifications;
+  const { fridayReminder: friday, ramadanReminders: ramadan, ramadanShift: shift } = settings;
+  const enabled = isNativePlatform() && (prayers || friday || ramadan);
   const prefs = settings.prayerNotificationPrefs;
 
   useEffect(() => {
@@ -36,7 +40,7 @@ export const useNativePrayerNotifications = (): void => {
 
     const run = async (): Promise<void> => {
       if (!enabled) {
-        await cancelPrayerNotifications();
+        await cancelNotifications();
         return;
       }
       try {
@@ -44,7 +48,7 @@ export const useNativePrayerNotifications = (): void => {
         if (cancelled) return;
         // Each later day is fetched for its own date: reusing today's times
         // would drift by a minute or so every day. A failed day is skipped so
-        // one bad response does not discard the rest of the week.
+        // one bad response does not discard the other days.
         const days = [today];
         for (let i = 1; i < SCHEDULE_DAYS; i++) {
           try {
@@ -56,7 +60,8 @@ export const useNativePrayerNotifications = (): void => {
           }
           if (cancelled) return;
         }
-        await reschedulePrayerNotifications({ days, prefs });
+        if (cancelled) return;
+        await syncNotifications({ days, prayers, prefs, reminders: { friday, ramadan, shift } });
       } catch {
         // Fetch failure: the PrayerTimesCard surfaces it; keep any prior
         // schedule intact rather than wiping pending notifications.
@@ -80,5 +85,21 @@ export const useNativePrayerNotifications = (): void => {
       cancelled = true;
       void resumeHandle?.remove();
     };
-  }, [lat, lon, method, enabled, prefs]);
+  }, [lat, lon, method, enabled, prayers, prefs, friday, ramadan, shift]);
+
+  // Tapping a reminder opens its hadith.
+  useEffect(() => {
+    if (!isNativePlatform()) return;
+    const handle = onReminderTap((id) => {
+      setOpenHadithId(id);
+      setActiveTab('hadith');
+    });
+    return () => {
+      void handle.then((h) => h.remove());
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (activeTab !== 'hadith') setOpenHadithId(null);
+  }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
 };

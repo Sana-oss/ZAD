@@ -22,8 +22,23 @@ export const HadithSection: React.FC = () => {
   const [selectedTag, setSelectedTag] = useState<string>('');
   const [tags, setTags] = useState<HadithTag[]>([]);
   
-  const { settings, toggleFavoriteHadith, isFavoriteHadith } = useApp();
+  const { settings, toggleFavoriteHadith, isFavoriteHadith, openHadithId, setOpenHadithId } = useApp();
+  const [openHadith, setOpenHadith] = useState<Hadith | null>(null);
   const isAr = settings.language === 'ar';
+
+  useEffect(() => {
+    let active = true;
+    setOpenHadith(null);
+    if (openHadithId) {
+      hadithService.getById(openHadithId, settings.language).then(
+        (h) => active && setOpenHadith(h),
+        (err) => console.error(`Could not load hadith ${openHadithId}:`, err)
+      );
+    }
+    return () => {
+      active = false;
+    };
+  }, [openHadithId, settings.language]);
 
   useEffect(() => {
     hadithService.getTags(settings.language).then(setTags, () => setTags([]));
@@ -136,6 +151,27 @@ export const HadithSection: React.FC = () => {
           <Filter className="w-4 h-4 ml-1" />
         </button>
       </div>
+
+      {openHadith && (
+        <section
+          className="mb-8 rounded-3xl border border-primary/30 bg-surface p-6 shadow-sm"
+          aria-label={isAr ? 'حديث التذكير' : 'Hadith of the reminder'}
+          id="reminder-hadith"
+        >
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="arabic-text text-sm font-bold text-primary">{isAr ? 'حديث التذكير' : 'Hadith of the reminder'}</h2>
+            <button
+              type="button"
+              onClick={() => setOpenHadithId(null)}
+              aria-label={isAr ? 'إغلاق' : 'Close'}
+              className="p-2 text-text-secondary hover:text-primary"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <HadithView hadith={openHadith} />
+        </section>
+      )}
 
       {/* View Mode Segmented Controls */}
       <div className="flex justify-center mb-6">
