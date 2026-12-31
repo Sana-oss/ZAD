@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { quoteService, Quote, getScriptureType } from '../services/quoteService';
+import { hadithShareText } from '../services/content/attribution';
+import { SourcedContent } from './content/SourcedContent';
 import {
   premiumQuoteImageService,
+  TextDoesNotFitError,
   QuoteImageFormat,
 } from '../services/premiumQuoteImageService';
 import {
@@ -36,7 +39,6 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
 }) => {
   const { settings } = useApp();
   const isAr = settings.language === 'ar';
-  const preferArabicForImage = isAr;
 
   const [currentQuote, setCurrentQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,8 +59,9 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
   useEffect(() => {
     setFavorites(quoteService.getFavorites());
     loadRandomQuote();
+    // Reload on a language switch: a hadith is shown in the interface language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [settings.language]);
 
   const applyFilters = useCallback(
     (list: Quote[]): Quote[] =>
@@ -71,22 +74,14 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
     [filter, favoritesOnly, favorites]
   );
 
-  // Debounced search + filter-driven browse mode (empty query lists local pool)
+  // Debounced search + filter-driven browse mode (empty query lists local pool).
+  // The hadiths are only loaded once the list is open.
   useEffect(() => {
-    const q = searchQuery.trim();
-    if (!q) {
-      setSearchResults(
-        applyFilters(quoteService.getAllLocalQuotes()).slice(0, 15)
-      );
-      setIsSearching(false);
-      return;
-    }
-    const timer = setTimeout(() => {
-      executeSearch(q);
-    }, 400);
+    if (resultsDismissed) return;
+    const timer = setTimeout(() => executeSearch(searchQuery), searchQuery.trim() ? 400 : 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, filter, favoritesOnly, applyFilters]);
+  }, [searchQuery, applyFilters, resultsDismissed, settings.language]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -99,13 +94,10 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
     try {
       // Bulk-fill the local corpus once per day (no-op when fresh).
       await quoteService.refreshRemotePool();
-      const quote = await quoteService.getRandomQuote();
-      setCurrentQuote(quote);
-      // Refresh any open browse/search list with the now-larger corpus.
-      setSearchResults((prev) =>
-        prev.length > 0
-          ? applyFilters(quoteService.getAllLocalQuotes()).slice(0, 15)
-          : prev
+      setCurrentQuote(
+        filter === 'hadith'
+          ? await quoteService.getRandomHadith(settings.language)
+          : await quoteService.getRandomQuote(settings.language)
       );
     } catch (err) {
       console.error('Error:', err);
@@ -116,12 +108,13 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
   };
 
   const executeSearch = async (query: string) => {
-    if (!query.trim()) return;
     const seq = ++searchSeq.current;
     setIsSearching(true);
     try {
-      const results = await quoteService.searchQuotes(query);
-      if (seq === searchSeq.current) setSearchResults(applyFilters(results));
+      const results = query.trim()
+        ? await quoteService.searchQuotes(query, settings.language)
+        : await quoteService.getLocalQuotes(settings.language);
+      if (seq === searchSeq.current) setSearchResults(applyFilters(results).slice(0, 15));
     } catch (err) {
       console.error('Search error:', err);
     } finally {
@@ -140,7 +133,20 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
     return premiumQuoteImageService.generatePremiumImage(
       currentQuote,
       format,
-      preferArabicForImage && !!currentQuote.textAr
+      settings.language
+    );
+  };
+
+  /** A text too long for the image is shared as text, whole and with its source. */
+  const shareAsText = async (quote: Quote) => {
+    const text = quote.hadith ? hadithShareText(quote.hadith) : quote.text;
+    if (navigator.share) {
+      await navigator.share({ text });
+    } else {
+      await navigator.clipboard.writeText(text);
+    }
+    showToast(
+      isAr ? 'النص أطول من الصورة، فتمت مشاركته نصًا كاملًا' : 'Too long for an image, so the full text was shared'
     );
   };
 
@@ -159,8 +165,12 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
       afterShare();
       showToast(isAr ? 'تم تحميل الصورة' : 'Image downloaded');
     } catch (err) {
-      console.error('Error generating image:', err);
-      setError(isAr ? 'خطأ في إنشاء الصورة' : 'Error generating image');
+      if (err instanceof TextDoesNotFitError) {
+        showToast(isAr ? 'النص أطول من هذه الصيغة. اختر صيغة أخرى أو شاركه نصًا.' : 'Too long for this format. Pick another one or share it as text.');
+      } else {
+        console.error('Error generating image:', err);
+        showToast(isAr ? 'خطأ في إنشاء الصورة' : 'Error generating image');
+      }
     } finally {
       setIsGeneratingImage(false);
     }
@@ -179,7 +189,7 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
       };
       const shareData: ShareData = {
         title: isAr ? 'اقتباس ملهم من زاد' : 'Inspiring quote from ZAD',
-        text: currentQuote.text,
+        text: currentQuote.hadith ? hadithShareText(currentQuote.hadith) : currentQuote.text,
         files: [file],
       };
       if (nav.share && (!nav.canShare || nav.canShare(shareData))) {
@@ -199,8 +209,12 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
         if (copied) afterShare();
       }
     } catch (err) {
-      // User cancelled the native share sheet — not an error worth surfacing.
-      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+      if (err instanceof TextDoesNotFitError) {
+        await shareAsText(currentQuote).catch((e) => console.error('Share error:', e));
+      } else if (
+        // User cancelled the native share sheet — not an error worth surfacing.
+        !(err instanceof DOMException && err.name === 'AbortError')
+      ) {
         console.error('Share error:', err);
       }
     } finally {
@@ -228,14 +242,6 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
   const shareCount = currentQuote
     ? mostShared.find((s) => s.quote.id === currentQuote.id)?.count ?? 0
     : 0;
-  const scripture = currentQuote ? getScriptureType(currentQuote) : null;
-  const displayText =
-    preferArabicForImage && currentQuote?.textAr
-      ? currentQuote.textAr
-      : currentQuote?.text;
-  const openMark = scripture === 'hadith' && isAr ? '\u00AB' : '';
-  const closeMark = scripture === 'hadith' && isAr ? '\u00BB' : '';
-
   const sectionPad = embedded ? 'py-8' : 'py-12';
 
   return (
@@ -356,8 +362,9 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
                 onClick={() => handleSelectQuote(result)}
                 className="w-full text-right p-3 rounded-xl bg-surface-muted hover:bg-primary/10 border border-transparent hover:border-primary/30 transition-all active-press"
               >
-                <p className={`text-sm text-text-primary ${isAr ? 'arabic-text line-clamp-2' : 'line-clamp-2'}`}>
-                  {result.text}
+                {/* A hadith is listed by its published title, never by a cut text. */}
+                <p className={`text-sm text-text-primary ${result.hadith ? 'source-text' : 'line-clamp-2'}`} dir="auto">
+                  {result.hadith ? result.hadith.text.title : result.text}
                 </p>
                 {result.author && (
                   <p className={`text-xs text-text-secondary mt-1 ${isAr ? 'arabic-text' : ''}`}>
@@ -426,33 +433,42 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
                   </span>
                 )}
 
-                <p
-                  className={`${isAr && currentQuote.textAr ? 'arabic-text' : 'font-serif'} text-2xl sm:text-4xl font-bold text-text-primary text-center mb-6 leading-relaxed`}
-                  dir={isAr && currentQuote.textAr ? 'rtl' : 'ltr'}
-                >
-                  {openMark}
-                  {displayText}
-                  {closeMark}
-                </p>
-
-                {preferArabicForImage &&
-                  currentQuote.textAr &&
-                  currentQuote.text !== currentQuote.textAr && (
-                    <p className="text-sm sm:text-base text-text-secondary text-center mb-4 line-clamp-2">
+                {currentQuote.hadith ? (
+                  <SourcedContent
+                    attribution={currentQuote.hadith.attribution}
+                    report={{
+                      type: 'hadith',
+                      reference: currentQuote.hadith.id,
+                      language: currentQuote.hadith.language,
+                    }}
+                  >
+                    <p
+                      className={`${currentQuote.hadith.language === 'ar' ? 'arabic-text' : 'font-serif'} whitespace-pre-line text-xl sm:text-3xl font-bold text-text-primary text-center mb-6 leading-relaxed`}
+                      dir={currentQuote.hadith.language === 'ar' ? 'rtl' : 'ltr'}
+                      lang={currentQuote.hadith.language}
+                    >
                       {currentQuote.text}
                     </p>
-                  )}
-
-                {currentQuote.source && (
-                  <p className={`text-sm text-accent-gold text-center ${isAr ? 'arabic-text' : 'italic font-serif'}`}>
-                    — {currentQuote.source}
-                  </p>
-                )}
-
-                {currentQuote.author && (
-                  <p className={`text-base font-semibold text-text-secondary text-center mt-1 ${isAr ? 'arabic-text' : 'font-serif'}`}>
-                    {currentQuote.author}
-                  </p>
+                    <p className="source-text whitespace-pre-line text-center text-sm text-accent-gold" dir="auto">
+                      {[currentQuote.hadith.text.grade, currentQuote.hadith.text.takhrij].filter(Boolean).join(' · ')}
+                    </p>
+                  </SourcedContent>
+                ) : (
+                  <>
+                    <p className="font-serif text-2xl sm:text-4xl font-bold text-text-primary text-center mb-6 leading-relaxed" dir="ltr">
+                      {currentQuote.text}
+                    </p>
+                    {currentQuote.source && (
+                      <p className={`text-sm text-accent-gold text-center ${isAr ? 'arabic-text' : 'italic font-serif'}`}>
+                        — {currentQuote.source}
+                      </p>
+                    )}
+                    {currentQuote.author && (
+                      <p className={`text-base font-semibold text-text-secondary text-center mt-1 ${isAr ? 'arabic-text' : 'font-serif'}`}>
+                        {currentQuote.author}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -529,8 +545,8 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
             </button>
           </div>
 
-          {/* Quote Details */}
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4" id="quotes-details-grid">
+          {/* Quote Details (a hadith already shows its own above) */}
+          {!currentQuote.hadith && <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4" id="quotes-details-grid">
             {[
               { labelEn: 'Author', labelAr: 'الكاتب', value: currentQuote.author },
               { labelEn: 'Source', labelAr: 'المصدر', value: currentQuote.source },
@@ -548,7 +564,7 @@ export const PremiumQuotesSection: React.FC<{ embedded?: boolean }> = ({
                 </p>
               </div>
             ))}
-          </div>
+          </div>}
 
           {/* Most Shared */}
           {mostShared.length > 0 && (

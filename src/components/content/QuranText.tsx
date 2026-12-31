@@ -27,7 +27,7 @@ export const QuranText: React.FC<QuranTextProps> = ({ kind, source, sura, aya })
   const entry = source.getEntry(sura, aya);
   if (!entry) {
     return (
-      <p className="arabic-text text-xs text-text-secondary">
+      <p className="source-text text-start text-xs text-text-secondary" dir={isAr ? 'rtl' : 'ltr'}>
         {isAr ? 'تعذّر تحميل النص. حاول مرة أخرى.' : 'The text could not be loaded. Please try again.'}
       </p>
     );
@@ -40,7 +40,7 @@ export const QuranText: React.FC<QuranTextProps> = ({ kind, source, sura, aya })
       report={{ type: kind, reference: `${sura}:${aya}`, language: entry.language }}
     >
       {entry.text ? (
-        <div dir={entry.direction} lang={entry.language} className={rtl ? 'arabic-text text-right' : 'font-sans text-left'}>
+        <div dir={entry.direction} lang={entry.language} className={rtl ? 'source-text text-right' : 'font-sans text-left'}>
           <p
             className={`whitespace-pre-line text-sm leading-relaxed ${
               kind === 'tafsir' ? 'font-semibold text-text-primary' : 'text-text-secondary'
@@ -53,7 +53,7 @@ export const QuranText: React.FC<QuranTextProps> = ({ kind, source, sura, aya })
           )}
         </div>
       ) : (
-        <p className="arabic-text text-xs text-text-secondary">
+        <p className="source-text text-start text-xs text-text-secondary" dir={isAr ? 'rtl' : 'ltr'}>
           {isAr ? 'لا يوجد نص لهذه الآية في هذا المصدر.' : 'This source has no text for this verse.'}
         </p>
       )}

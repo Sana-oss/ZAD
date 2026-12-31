@@ -7,7 +7,7 @@
 - **Home Dashboard** — A two-tone "Daily Tip" card, Hadith of the Day, Qur'an progress, and quick access to every section.
 - **Adhkar (أذكار)** — 16 categorized dhikr collections (morning, evening, sleep, travel, prayer, and more) with a built-in tasbih counter, favorites, and a daily completion streak.
 - **Qur'an** — Read by surah, juz, or mushaf page; track reading progress with surah names (Arabic/English), theme options (white/cream), and a progress card on the home screen.
-- **Hadith** — A paginated card view with grade (Sahih/Hasan/Daif), narrator profiles, book metadata, and per-hadith commentary (key lessons & practical applications).
+- **Hadith** — A paginated card view of the [HadeethEnc.com](https://hadeethenc.com) hadiths with their published grade, references and full explanation, plus search and filters by topic, book and grade.
 - **Prayer Times** — Accurate prayer times based on location, with customizable notifications, calculation method, and an adhan sound scheduler.
 - **Qibla Compass** — Direction to the Kaaba from the user's location.
 - **Premium Quotes** — Curated daily quotes with shareable image generation.
@@ -51,14 +51,23 @@ npm run preview
 
 ```
 src/
-├── App.tsx                 # Tab-based routing (home, adhkar, quran, hadith, prayer, settings)
+├── App.tsx                 # Tab-based routing (home, adhkar, quran, hadith, prayer, settings, sources)
 ├── context/AppContext.tsx # Global state & user settings
 ├── components/            # UI sections (Home, Adhkar, Quran, Hadith, Prayer, Qibla, Settings, …)
-├── data/                  # Static datasets (adhkar, hadiths, quran, daily tips, juz mapping)
+├── data/                  # Static datasets (adhkar, quran, daily tips, juz mapping; content/ is synced, never edit it)
 ├── hooks/                 # Custom hooks (e.g. useAdhanScheduler)
 ├── services/              # API/domain logic (prayer times, qibla, quran, hadith, quotes)
 └── types.ts               # Shared TypeScript types
 ```
+
+## Content sources
+
+- Translations and tafsirs: [QuranEnc.com](https://quranenc.com). Hadiths: [HadeethEnc.com](https://hadeethenc.com). Both by the IslamHouse team, used with permission.
+- Texts are shown exactly as published, always with their source, and stay free for every user. Render them only through `SourcedContent` (`src/components/content/`).
+- `npm run content:sync` downloads the latest versions into `src/data/content/` and updates `src/data/content-manifest.json`.
+- `npm run content:check` fails when a newer version was published or a bundled file was changed. It runs before every web and Android build; when it fails, run the sync and commit the result.
+- Both commands need Node.js 22.5 or newer.
+- Report errors in the texts to admin@islamhouse.com, or with "Report an error" under any text in the app.
 
 ## License
 

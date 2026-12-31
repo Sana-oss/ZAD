@@ -5,7 +5,7 @@ import { Hadith } from '../../types';
 import { SourcedContent } from './SourcedContent';
 
 const Heading: React.FC<React.PropsWithChildren> = ({ children }) => (
-  <h4 className="arabic-text mb-2 text-sm font-bold text-primary">{children}</h4>
+  <h4 className="source-text mb-2 text-sm font-bold text-primary">{children}</h4>
 );
 
 /**
@@ -20,16 +20,16 @@ export const HadithView: React.FC<{ hadith: Hadith; large?: boolean }> = ({ hadi
   const { text, original, language, words, reference } = hadith;
   const rtl = language === 'ar';
   const dir = rtl ? 'rtl' : 'ltr';
-  const body = `whitespace-pre-line text-base leading-loose text-text-primary ${rtl ? 'arabic-text text-right' : 'text-left'}`;
+  const body = `whitespace-pre-line text-base leading-loose text-text-primary ${rtl ? 'source-text text-right' : 'text-left'}`;
 
   return (
     <SourcedContent
       attribution={hadith.attribution}
       report={{ type: 'hadith', reference: hadith.id, language }}
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5" dir={isAr ? 'rtl' : 'ltr'}>
         <p
-          className={`quran-text whitespace-pre-line text-right leading-loose text-text-primary ${large ? 'text-2xl' : 'text-xl'}`}
+          className={`source-text whitespace-pre-line text-right font-semibold leading-loose text-text-primary ${large ? 'text-2xl' : 'text-xl'}`}
           dir="rtl"
           lang="ar"
         >
@@ -47,12 +47,12 @@ export const HadithView: React.FC<{ hadith: Hadith; large?: boolean }> = ({ hadi
 
         <div className="flex flex-wrap gap-2 text-xs font-bold" dir={dir}>
           {text.grade && (
-            <span className="arabic-text whitespace-pre-line rounded-2xl border border-primary/30 bg-primary/10 px-3 py-1 text-primary">
+            <span className="source-text whitespace-pre-line rounded-2xl border border-primary/30 bg-primary/10 px-3 py-1 text-primary">
               {text.grade}
             </span>
           )}
           {text.takhrij && (
-            <span className="arabic-text whitespace-pre-line rounded-2xl border border-border-custom bg-background px-3 py-1 text-text-secondary">
+            <span className="source-text whitespace-pre-line rounded-2xl border border-border-custom bg-background px-3 py-1 text-text-secondary">
               {text.takhrij}
             </span>
           )}
@@ -62,7 +62,7 @@ export const HadithView: React.FC<{ hadith: Hadith; large?: boolean }> = ({ hadi
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="arabic-text inline-flex items-center gap-2 self-start rounded-full bg-primary/10 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/15"
+          className="source-text inline-flex items-center gap-2 self-start rounded-full bg-primary/10 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/15"
         >
           {open
             ? isAr ? 'إخفاء الشرح' : 'Hide explanation'

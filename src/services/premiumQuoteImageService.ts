@@ -15,6 +15,7 @@
  */
 
 import { Quote } from './quoteService';
+import { sourceLine } from './content/attribution';
 
 export type QuoteImageFormat = 'instagram' | 'pinterest' | 'twitter';
 
@@ -52,11 +53,24 @@ type CtxWithLetterSpacing = CanvasRenderingContext2D & {
   letterSpacing?: string;
 };
 
+/** Thrown instead of cutting a published text to make it fit the image. */
+export class TextDoesNotFitError extends Error {}
+
+const ARABIC_RE = /[\u0600-\u06FF]/;
+
+/** Lines under the text, top to bottom. */
+interface CreditLine {
+  text: string;
+  size: number;
+  color: string;
+  bold: boolean;
+}
+
 export class PremiumQuoteImageService {
   static async generatePremiumImage(
     quote: Quote,
     format: QuoteImageFormat = 'instagram',
-    preferArabic = false
+    language: 'ar' | 'en' = 'en'
   ): Promise<Blob> {
     try {
       await Promise.all([
@@ -111,68 +125,67 @@ export class PremiumQuoteImageService {
     const autFS = Math.max(19, Math.round(unit * 0.03));
     const gapSmall = Math.round(unit * 0.03);
 
+    // Credits are wrapped, never cut. The source is always the last line.
+    const { hadith } = quote;
+    const credits = (
+      hadith
+        ? [
+            {
+              text: [hadith.text.grade, hadith.text.takhrij].filter(Boolean).join(' · '),
+              size: srcFS,
+              color: AUTHOR_COLOR,
+              bold: false,
+            },
+            { text: sourceLine(hadith.attribution, hadith.language), size: autFS, color: SOURCE_COLOR, bold: true },
+          ]
+        : [
+            { text: quote.source ? `— ${quote.source}` : '', size: srcFS, color: SOURCE_COLOR, bold: false },
+            { text: quote.author ?? '', size: autFS, color: AUTHOR_COLOR, bold: true },
+          ]
+    ).flatMap((c): CreditLine[] => {
+      if (!c.text) return [];
+      ctx.font = this.creditFont(c);
+      return this.wrapText(ctx, c.text, contentWidth).map((text) => ({ ...c, text }));
+    });
+
     const attrBottom = py + ph - padIn * 0.85;
-    const authorY = attrBottom;
-    const sourceY = quote.author && quote.source ? authorY - autFS * 1.75 : authorY;
-    const dividerY =
-      quote.source || quote.author
-        ? Math.min(sourceY, authorY) - (quote.author && quote.source ? autFS * 0.55 : srcFS * 0.9) - gapSmall
-        : 0;
+    const creditsHeight = credits.reduce((sum, c) => sum + c.size * 1.6, 0);
+    const creditsTop = attrBottom - creditsHeight;
+    const dividerY = credits.length > 0 ? creditsTop - gapSmall : 0;
 
     const textZoneTop = pillY + pillH + gapSmall * 1.4;
     const textZoneBottom = dividerY > 0 ? dividerY - gapSmall * 1.6 : attrBottom - unit * 0.06;
 
     // Category seal
-    if (quote.category) {
-      this.drawSeal(ctx, quote.category, width / 2, pillY, pillFS, pillH, contentWidth);
+    const seal = hadith ? (language === 'ar' ? 'حديث شريف' : 'Hadith') : quote.category;
+    if (seal) {
+      this.drawSeal(ctx, seal, width / 2, pillY, pillFS, pillH, contentWidth);
     }
 
-    // Quote block — kept deliberately clean; this feature carries no
-    // scripture-specific ornamentation.
-    const useArabic = preferArabic && !!quote.textAr;
-    const primary = useArabic ? quote.textAr! : quote.text;
     this.drawQuoteBlock(
       ctx,
-      primary,
+      quote.text,
       contentLeft,
       contentWidth,
       textZoneTop,
       textZoneBottom,
-      useArabic
+      !!hadith
     );
-
-    // Optional Arabic echo beneath Latin text
-    if (!useArabic && quote.textAr && dividerY > 0) {
-      const arFS = Math.max(16, Math.round(unit * 0.024));
-      ctx.font = `${arFS}px ${ARABIC_FONT_STACK}`;
-      ctx.direction = 'rtl';
-      ctx.fillStyle = AUTHOR_COLOR;
-      ctx.textAlign = 'center';
-      const clipped = this.clipToLines(ctx, quote.textAr, contentWidth, 1);
-      ctx.fillText(
-        clipped[0] ?? '',
-        width / 2,
-        dividerY > 0 ? (textZoneBottom + dividerY) / 2 : textZoneBottom + gapSmall * 0.4
-      );
-      ctx.direction = 'inherit';
-    }
 
     // Divider + attribution
     if (dividerY > 0) {
       this.drawDiamondDivider(ctx, width / 2, dividerY, pw * 0.16);
     }
-    if (quote.source) {
-      ctx.font = `italic ${srcFS}px ${SERIF_STACK}`;
+    let y = creditsTop;
+    for (const credit of credits) {
+      y += credit.size * 1.6;
+      ctx.font = this.creditFont(credit);
+      ctx.direction = ARABIC_RE.test(credit.text) ? 'rtl' : 'ltr';
       ctx.textAlign = 'center';
-      ctx.fillStyle = SOURCE_COLOR;
-      ctx.fillText(`— ${this.clipLine(ctx, quote.source, contentWidth)}`, width / 2, sourceY);
+      ctx.fillStyle = credit.color;
+      ctx.fillText(credit.text, width / 2, y);
     }
-    if (quote.author) {
-      ctx.font = `bold ${autFS}px ${SERIF_STACK}`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = AUTHOR_COLOR;
-      ctx.fillText(this.clipLine(ctx, quote.author, contentWidth), width / 2, authorY);
-    }
+    ctx.direction = 'inherit';
 
     /* ------------------------ branding -------------------------- */
 
@@ -189,6 +202,12 @@ export class PremiumQuoteImageService {
         0.95
       );
     });
+  }
+
+  private static creditFont({ text, size, bold }: CreditLine): string {
+    const arabic = ARABIC_RE.test(text);
+    const style = bold ? 'bold ' : arabic ? '' : 'italic ';
+    return `${style}${size}px ${arabic ? ARABIC_FONT_STACK : SERIF_STACK}`;
   }
 
   /* ========================= backdrop ========================== */
@@ -397,9 +416,11 @@ export class PremiumQuoteImageService {
     maxW: number
   ): void {
     const text = label.toUpperCase().slice(0, 22);
-    ctx.font = `bold ${fs}px ${SERIF_STACK}`;
+    const arabic = ARABIC_RE.test(text);
+    ctx.font = `bold ${fs}px ${arabic ? ARABIC_FONT_STACK : SERIF_STACK}`;
     try {
-      (ctx as CtxWithLetterSpacing).letterSpacing = `${Math.max(2, fs * 0.22)}px`;
+      // Spacing would break the joining of Arabic letters.
+      (ctx as CtxWithLetterSpacing).letterSpacing = arabic ? '0px' : `${Math.max(2, fs * 0.22)}px`;
     } catch {
       /* letterSpacing unsupported — plain text */
     }
@@ -438,11 +459,11 @@ export class PremiumQuoteImageService {
     width: number,
     top: number,
     bottom: number,
-    isArabic: boolean
+    mustFit: boolean
   ): void {
     const zoneH = Math.max(60, bottom - top);
     const cx = left + width / 2;
-    const isLatin = !isArabic && !/[\u0600-\u06FF]/.test(text.charAt(0));
+    const isLatin = !ARABIC_RE.test(text.charAt(0));
 
     const base = Math.round(Math.min(width, zoneH) * (isLatin ? 0.105 : 0.118));
     const minFS = Math.max(22, Math.round(base * 0.42));
@@ -460,6 +481,7 @@ export class PremiumQuoteImageService {
     }
 
     const totalH = lines.length * lineHeight;
+    if (mustFit && totalH > zoneH) throw new TextDoesNotFitError();
     const startY = top + (zoneH - totalH) / 2 + lineHeight * 0.34;
 
     ctx.save();
@@ -646,36 +668,6 @@ export class PremiumQuoteImageService {
     }
     if (chunk) out.push(chunk);
     return out;
-  }
-
-  private static clipToLines(
-    ctx: CanvasRenderingContext2D,
-    text: string,
-    maxWidth: number,
-    maxLines: number
-  ): string[] {
-    const lines = this.wrapText(ctx, text, maxWidth);
-    if (lines.length <= maxLines) return lines;
-    const kept = lines.slice(0, maxLines);
-    // Trim a dangling separator before the ellipsis. The previous pattern
-    // ([^\u06FF]+$) matched a single code point, so it deleted the entire last
-    // line and left only the ellipsis.
-    kept[maxLines - 1] =
-      kept[maxLines - 1].replace(/[\s\u060C\u061B\u061F.,;:!?-]+$/, '') + '…';
-    return kept;
-  }
-
-  private static clipLine(
-    ctx: CanvasRenderingContext2D,
-    text: string,
-    maxWidth: number
-  ): string {
-    if (ctx.measureText(text).width <= maxWidth) return text;
-    let clipped = text;
-    while (clipped.length > 1 && ctx.measureText(clipped + '…').width > maxWidth) {
-      clipped = clipped.slice(0, -1);
-    }
-    return clipped + '…';
   }
 
   /* ===================== delivery helpers ====================== */

@@ -17,7 +17,7 @@ export const SourceCredit: React.FC<SourceCreditProps> = ({ attribution: a, repo
 
   return (
     <div
-      className="mt-3 flex flex-col gap-1 border-t border-border-custom/40 pt-2 text-start text-[11px] leading-relaxed text-text-secondary arabic-text"
+      className="mt-3 flex flex-col gap-1 border-t border-border-custom/40 pt-2 text-start text-[11px] leading-relaxed text-text-secondary source-text"
       dir={isAr ? 'rtl' : 'ltr'}
       data-source-credit
     >

@@ -18,7 +18,7 @@ const SourceLink: React.FC<{ href: string; children: React.ReactNode }> = ({ hre
 );
 
 const Card: React.FC<{ title: string; href: string; children: React.ReactNode }> = ({ title, href, children }) => (
-  <section className="arabic-text rounded-3xl border border-border-custom bg-surface p-6 text-sm leading-loose text-text-secondary shadow-sm">
+  <section className="source-text rounded-3xl border border-border-custom bg-surface p-6 text-sm leading-loose text-text-secondary shadow-sm">
     <h2 className="mb-2 text-lg"><SourceLink href={href}><bdi>{title}</bdi></SourceLink></h2>
     {children}
   </section>
@@ -40,10 +40,10 @@ export const ContentSources: React.FC = () => {
       id="content-sources"
     >
       <div>
-        <h1 className="arabic-text mb-2 text-2xl font-black text-text-primary sm:text-3xl">
+        <h1 className="source-text mb-2 text-2xl font-black text-text-primary sm:text-3xl">
           {isAr ? 'مصادر المحتوى' : 'Content sources'}
         </h1>
-        <p className="arabic-text text-sm leading-loose text-text-secondary">
+        <p className="source-text text-sm leading-loose text-text-secondary">
           {isAr
             ? 'تُعرض النصوص كما نشرها أصحابها دون أي تعديل، وهي مجانية لجميع المستخدمين. هذه المصادر لم تُنتج تطبيق زاد ولم تراجعه.'
             : 'The texts are shown exactly as published, and are free for every user. These sources did not produce or review the ZAD app.'}
