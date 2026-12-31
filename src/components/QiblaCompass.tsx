@@ -105,7 +105,7 @@ export const QiblaCompass: React.FC<Props> = ({ location }) => {
   return (
     <div
       id="qibla-calculation-panel"
-      className="rounded-2xl bg-surface shadow-sm border border-border-custom overflow-hidden"
+      className="scroll-mt-[calc(5rem+var(--zad-inset-top))] rounded-2xl bg-surface shadow-sm border border-border-custom overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-border-custom">
         <span className="font-semibold text-text-primary">
@@ -200,7 +200,7 @@ export const QiblaCompass: React.FC<Props> = ({ location }) => {
             <MapPin className="w-3 h-3" />
             {isArabic ? 'المسافة إلى الكعبة' : 'Distance to Kaaba'}
           </p>
-          <p className="text-lg font-bold text-text-primary" dir="ltr">
+          <p className="text-lg font-bold text-text-primary" dir="rtl">
             {formatted}
           </p>
         </div>

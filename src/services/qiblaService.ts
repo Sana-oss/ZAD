@@ -33,12 +33,8 @@ export function calculateQibla(lat: number, lng: number): CompassBearing {
   };
 }
 
-function formatDistance(d: number): string {
-  if (d >= 1000) {
-    const km = (d / 1000).toFixed(1).replace(/\.0$/, '');
-    return `${km} كم`;
-  }
-  return `${d.toLocaleString('ar-SA')} كم`;
+function formatDistance(km: number): string {
+  return `${km.toLocaleString('en-US')} كم`;
 }
 
 export type OrientationPermission = 'granted' | 'denied' | 'unavailable';
