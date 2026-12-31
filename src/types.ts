@@ -24,8 +24,8 @@ export interface Dhikr {
   benefit?: string;
   count: number;
   category: DhikrCategory;
-  /** The HadeethEnc hadith behind it; missing when none was found. */
-  source?: { hadithId: string; /** quoted word for word */ verbatim: boolean };
+  /** The HadeethEnc hadith behind it. */
+  source: { hadithId: string; /** quoted word for word */ verbatim: boolean };
 }
 
 export interface Category {

@@ -5,12 +5,13 @@ import sources from './adhkarSources.json';
  * Adhkar listed in adhkarSources.json are backed by a published hadith, which
  * gives them their text, grade and reference (`npm run content:check` compares
  * them word for word). A source without `text` backs a dhikr written here.
- * The other adhkar have not been found in HadeethEnc and are marked in the UI.
+ * The other adhkar have not been found in HadeethEnc and stay hidden until they
+ * get a source there.
  */
 type RawDhikr = Pick<Dhikr, 'id' | 'category' | 'count'> &
   Partial<Pick<Dhikr, 'text' | 'translation' | 'reference' | 'benefit'>>;
 
-export const CATEGORIES: Category[] = [
+const RAW_CATEGORIES: Omit<Category, 'badge'>[] = [
   {
     id: 'morning',
     nameAr: 'أذكار الصباح',
@@ -18,7 +19,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'نور لصباحك وبركة ليومك',
     descriptionEn: 'Light for your morning and blessing for your day',
     icon: 'Sun',
-    badge: '١٨ ذكراً',
     color: '#D4A017',
   },
   {
@@ -28,7 +28,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'طمأنينة لقلبك في نهاية اليوم',
     descriptionEn: 'Tranquility for your heart at the end of the day',
     icon: 'Moon',
-    badge: '١٨ ذكراً',
     color: '#1F6C3A',
   },
   {
@@ -38,7 +37,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'حفظ وهدوء لنوم هانئ',
     descriptionEn: 'Protection and peace for a restful sleep',
     icon: 'Bed',
-    badge: '١٢ ذكراً',
     color: '#0F766E',
   },
   {
@@ -48,7 +46,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'تثبيت للأجر بعد الفريضة',
     descriptionEn: 'Securing reward after the obligatory prayer',
     icon: 'Compass',
-    badge: '١٠ أذكار',
     color: '#7F4025',
   },
   {
@@ -58,7 +55,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'بركة وطمأنينة عند عودتك',
     descriptionEn: 'Blessing and peace when you return home',
     icon: 'Home',
-    badge: '٥ أذكار',
     color: '#6B21A8',
   },
   {
@@ -68,7 +64,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'حماية وحفظ عند الخروج',
     descriptionEn: 'Protection and safeguard when leaving',
     icon: 'DoorOpen',
-    badge: '٥ أذكار',
     color: '#B45309',
   },
   {
@@ -78,7 +73,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'بركة في الطعام والشراب',
     descriptionEn: 'Blessings in food and drink',
     icon: 'UtensilsCrossed',
-    badge: '٨ أذكار',
     color: '#059669',
   },
   {
@@ -88,7 +82,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'ما يقال عند التثاؤب',
     descriptionEn: 'What to say when yawning',
     icon: 'Smile',
-    badge: '٤ أذكار',
     color: '#DC2626',
   },
   {
@@ -98,7 +91,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'آداب و أذكار دخول الخلاء',
     descriptionEn: 'Etiquette and adhkar for the toilet',
     icon: 'Droplets',
-    badge: '٥ أذكار',
     color: '#475569',
   },
   {
@@ -108,7 +100,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'دعاء و شفاء للمريض',
     descriptionEn: 'Supplication and healing for the sick',
     icon: 'HeartPulse',
-    badge: '١٠ أذكار',
     color: '#E11D48',
   },
   {
@@ -118,7 +109,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'ما يقال عند الخوف من الناس',
     descriptionEn: 'What to say when fearing people',
     icon: 'Shield',
-    badge: '٦ أذكار',
     color: '#1D4ED8',
   },
   {
@@ -128,7 +118,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'طمأنينة للقلب الحزين',
     descriptionEn: 'Tranquility for the sad heart',
     icon: 'Heart',
-    badge: '٦ أذكار',
     color: '#7C3AED',
   },
   {
@@ -138,7 +127,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'طلب الخيرة من الله في الأمور',
     descriptionEn: 'Seeking Allah\'s choice in matters',
     icon: 'Search',
-    badge: '٥ أذكار',
     color: '#0891B2',
   },
   {
@@ -148,7 +136,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'حماية وبركة أثناء السفر',
     descriptionEn: 'Protection and blessing during travel',
     icon: 'Plane',
-    badge: '٨ أذكار',
     color: '#2563EB',
   },
   {
@@ -158,7 +145,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'صلاة الوتر وأذكارها',
     descriptionEn: 'The Witr prayer and its adhkar',
     icon: 'Moon',
-    badge: '٦ أذكار',
     color: '#4338CA',
   },
   {
@@ -168,7 +154,6 @@ export const CATEGORIES: Category[] = [
     descriptionAr: 'أذكار التسبيح والحمد والتكبير',
     descriptionEn: 'Glorification, praise and magnification of Allah',
     icon: 'Sparkles',
-    badge: '١٠ أذكار',
     color: '#D97706',
   },
 ];
@@ -1252,12 +1237,27 @@ const RAW_DHIKR_LIST: RawDhikr[] = [
   },
 ];
 
-export const DHIKR_LIST: Dhikr[] = RAW_DHIKR_LIST.map((d) => {
-  const source = (sources as Record<string, { hadith: string; text?: string; grade: string; takhrij: string }>)[d.id];
+type DhikrSourceEntry = { hadith: string; text?: string; grade: string; takhrij: string };
+
+export const DHIKR_LIST: Dhikr[] = RAW_DHIKR_LIST.flatMap((d) => {
+  const source = (sources as Record<string, DhikrSourceEntry | undefined>)[d.id];
+  if (!source) return [];
   return {
     ...d,
-    text: source?.text ?? d.text ?? '',
-    reference: source ? [source.grade, source.takhrij].join('، ') : d.reference ?? '',
-    source: source && { hadithId: source.hadith, verbatim: !!source.text },
+    text: source.text ?? d.text ?? '',
+    reference: [source.grade, source.takhrij].join('، '),
+    source: { hadithId: source.hadith, verbatim: !!source.text },
   };
+});
+
+const countLabel = (n: number): string => {
+  if (n === 1) return 'ذكر واحد';
+  if (n === 2) return 'ذكران';
+  return `${n.toLocaleString('ar-EG')} ${n <= 10 ? 'أذكار' : 'ذكرًا'}`;
+};
+
+/** Only categories that have something to show. */
+export const CATEGORIES: Category[] = RAW_CATEGORIES.flatMap((c) => {
+  const count = DHIKR_LIST.filter((d) => d.category === c.id).length;
+  return count > 0 ? { ...c, badge: countLabel(count) } : [];
 });

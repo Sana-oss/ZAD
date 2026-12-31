@@ -111,10 +111,6 @@ export const AdhkarListPage: React.FC = () => {
   }, [selectedTab]);
 
   const getShareText = (d: Dhikr) => {
-    if (!d.source) {
-      const note = isAr ? 'غير موثّق' : 'not verified';
-      return `${d.text}\n\n[${[d.reference, note].filter(Boolean).join(' - ')}]`;
-    }
     const a = hadithAttribution(d.source.hadithId, 'ar');
     return `${d.text}\n\n[${d.reference}]\n${sourceLine(a, settings.language)}\n${a.sourceUrl}`;
   };
