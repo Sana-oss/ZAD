@@ -2,9 +2,9 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import { hadithService } from './services/HadithService';
+import { removeLegacyQuranCache } from './services/quranService';
 
-// Local mock data loaded synchronously
+removeLegacyQuranCache();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

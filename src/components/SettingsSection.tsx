@@ -7,6 +7,7 @@ import {
   scheduleTestNotification,
 } from '../services/nativeNotificationService';
 import { GetZadSection } from './GetZadSection';
+import { ContentSettingsCard } from './content/ContentSettingsCard';
 import { Sun, Moon, Bell, Sparkles } from 'lucide-react';
 
 export const SettingsSection: React.FC = () => {
@@ -243,6 +244,9 @@ export const SettingsSection: React.FC = () => {
 
           </div>
         </div>
+
+        {/* Quran translation, tafsir and their sources */}
+        <ContentSettingsCard />
 
         {/* Get ZAD — Web/PWA + Android download */}
         <GetZadSection />

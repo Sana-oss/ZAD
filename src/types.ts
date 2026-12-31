@@ -77,38 +77,80 @@ export interface QuranSurah {
   }[];
 }
 
-export type HadithGrade = 'Sahih' | 'Hasan' | 'Daif' | 'Unknown';
-
-export interface NarratorProfile {
-  fullName: string;
-  totalNarrations: number;
-  deathYear: string;
+/** A label the source publishes in both interface languages. */
+export interface LocalizedText {
+  ar: string;
+  en: string;
 }
 
-export interface BookMetadata {
-  author: string;
-  totalCount: number;
-  authenticityNotes: string;
+/**
+ * Where a published text comes from. Every translation, tafsir and hadith
+ * carries one, and <SourcedContent> refuses to render a text without it.
+ */
+export interface Attribution {
+  /** "QuranEnc.com" or "HadeethEnc.com" */
+  sourceName: string;
+  /** Page of this very text on the source's site. */
+  sourceUrl: string;
+  /** Publisher credit, word for word as on the source's page. */
+  publisher?: LocalizedText;
+  /** Name of the translation or tafsir as published. */
+  translationName?: LocalizedText;
+  version?: string;
+  /** ISO date the copy in use was downloaded. */
+  fetchedAt: string;
 }
 
-export interface HadithCommentary {
-  complexTerms: Record<string, string>;
-  keyLessons: string[];
-  practicalApplications: string[];
+export type QuranTextKind = 'translation' | 'tafsir';
+
+/** A Quran translation or tafsir the user can choose. */
+export interface QuranTextInfo {
+  key: string;
+  kind: QuranTextKind;
+  language: string;
+  direction: 'rtl' | 'ltr';
+  name: LocalizedText;
+  publisher: LocalizedText;
+  /** Version in use: the bundled one, or a newer one downloaded since. */
+  version: string;
+}
+
+/** The published text of one verse. */
+export interface QuranTextEntry {
+  text: string;
+  footnotes?: string;
+  language: string;
+  direction: 'rtl' | 'ltr';
+  attribution: Attribution;
+}
+
+export type HadithLanguage = 'ar' | 'en';
+
+/** One language of a hadith, every field exactly as published. */
+export interface HadithText {
+  title: string;
+  hadeeth: string;
+  explanation: string;
+  hints: string[];
+  grade: string;
+  /** Who reported it (takhrij), e.g. "متفق عليه". */
+  takhrij: string;
 }
 
 export interface Hadith {
+  /** HadeethEnc id. */
   id: string;
-  textAr: string;
-  textEn: string;
-  narrator: string;
-  book: string;
-  grade: HadithGrade;
+  /** Text in the interface language. */
+  text: HadithText;
+  language: HadithLanguage;
+  /** Arabic original. Same object as `text` in the Arabic interface. */
+  original: HadithText;
+  /** Published in Arabic only. */
+  words: { word: string; meaning: string }[];
+  /** Published in Arabic only. */
   reference: string;
-  tags: string[];
-  narratorProfile?: NarratorProfile;
-  bookMetadata?: BookMetadata;
-  commentary?: HadithCommentary;
+  categories: string[];
+  attribution: Attribution;
 }
 
 export interface AdhanSettings {
@@ -137,7 +179,7 @@ export interface UserSettings {
   adhkarNotifications: boolean;
   generalNotifications: boolean;
   favorites: string[]; // List of Dhikr IDs
-  favoriteHadiths: string[]; // List of Hadith IDs
+  favoriteHadiths: string[]; // List of HadeethEnc ids
   quranProgress: {
     surahNumber: number;
     verseNumber: number;
@@ -148,6 +190,9 @@ export interface UserSettings {
   quranFontPercent?: number;
   quranReadingMode?: 'verse' | 'continuous';
   quranShowTranslation?: boolean;
+  /** QuranEnc keys, see src/data/content-manifest.json */
+  quranTranslation?: string;
+  quranTafsir?: string;
   quranBookmarks?: QuranBookmark[];
   adhkarStreak: {
     count: number;

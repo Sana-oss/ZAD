@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserSettings, Dhikr, DhikrCategory } from '../types';
+import { DEFAULT_TAFSIR, DEFAULT_TRANSLATION } from '../services/content/QuranEncProvider';
 import { DEFAULT_METHOD, migrateStoredMethod } from '../services/prayerTimesService';
 
 interface AppContextType {
-  activeTab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith';
-  setActiveTab: (tab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith') => void;
+  activeTab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith' | 'sources';
+  setActiveTab: (tab: 'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith' | 'sources') => void;
   activeCategory: DhikrCategory | null;
   setActiveCategory: (cat: DhikrCategory | null) => void;
   settings: UserSettings;
@@ -61,6 +62,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   generalNotifications: false,
   favorites: [],
   favoriteHadiths: [],
+  quranTranslation: DEFAULT_TRANSLATION,
+  quranTafsir: DEFAULT_TAFSIR,
   quranProgress: null,
   quranViewMode: 'surah',
   adhkarStreak: {
@@ -75,10 +78,21 @@ const DEFAULT_SETTINGS: UserSettings = {
   },
 };
 
+/**
+ * Hadith favourites saved before the move to HadeethEnc use ids of the old data
+ * set, which match nothing now. They are set aside, not deleted.
+ */
+const LEGACY_HADITH_FAVORITES_KEY = 'zad_legacy_favorite_hadiths';
+const migrateFavoriteHadiths = (ids: string[] = []): string[] => {
+  const legacy = ids.filter((id) => !/^\d+$/.test(id));
+  if (legacy.length > 0) localStorage.setItem(LEGACY_HADITH_FAVORITES_KEY, JSON.stringify(legacy));
+  return ids.filter((id) => /^\d+$/.test(id));
+};
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeTab, setActiveTab] = useState<'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'adhkar' | 'quran' | 'prayer' | 'settings' | 'hadith' | 'sources'>('home');
   const [activeCategory, setActiveCategory] = useState<DhikrCategory | null>(null);
   const [quranSearchQuery, setQuranSearchQuery] = useState('');
   const [quranContinueTarget, setQuranContinueTarget] = useState<{ surahNumber: number; verseNumber: number } | null>(null);
@@ -97,7 +111,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const stored = localStorage.getItem('zad_settings');
       if (stored) {
         const parsed = JSON.parse(stored);
-        const migrated: Partial<UserSettings> = { ...parsed };
+        const migrated: Partial<UserSettings> = {
+          ...parsed,
+          favoriteHadiths: migrateFavoriteHadiths(parsed.favoriteHadiths),
+        };
         if (parsed.prayerMethod !== undefined) {
           const method = migrateStoredMethod(parsed.prayerMethod);
           if (method) migrated.prayerMethod = method;

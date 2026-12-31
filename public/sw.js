@@ -1,6 +1,8 @@
 // Bump the version whenever static assets change: non-navigation requests are
 // cache-first, so a returning visitor would otherwise keep the old icons.
-const CACHE = 'zad-cache-v4';
+const CACHE = 'zad-cache-v5';
+// Texts the app saved itself (src/services/content/contentCache.ts).
+const CONTENT_CACHE = 'zad-content-v1';
 
 // Derive paths from the registration scope so the worker keeps working when
 // the base path changes (e.g. '/ZAD/' on GitHub Pages vs './' in the native build).
@@ -44,7 +46,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== CONTENT_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
