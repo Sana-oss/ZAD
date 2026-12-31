@@ -11,6 +11,16 @@
       "sha256": "9075686b49b0e6202459b88d0f9e9182bfb640228756ef4c62fadc028c7151bd"
     }
   },
+  "hisn": {
+    "sourceUrl": "https://islamhouse.com/ar/books/2522/",
+    "documentUrl": "https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Hisn_Almuslim.docx",
+    "documentSha256": "7509ed8d485bd6f6af1b2edb12f4066f4d12d1959bcafc04697cd319c6ff3e8a",
+    "fetchedAt": "2026-12-31T20:01:36.000Z",
+    "file": {
+      "path": "hisn.json",
+      "sha256": "5656a01ee53cd2d287804d7751b11196f76821551f2d7c5868c28cd10eff8941"
+    }
+  },
   "quran": [
     {
       "key": "english_saheeh",

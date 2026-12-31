@@ -362,6 +362,7 @@ function verifyFiles(manifest) {
   const files = [
     manifest.mushaf.file,
     manifest.mushaf.searchFile,
+    manifest.hisn.file,
     ...manifest.quran.map((q) => q.file),
     manifest.hadith.categories,
     ...Object.values(manifest.hadith.languages).flatMap((l) => l.files),
@@ -485,6 +486,8 @@ async function sync({ force }) {
   const versions = await listVersions(old);
   const needs = (id) => force || isOutdated(versions.find((v) => v.id === id));
 
+  // Quoted by hand from the published book, see README.md.
+  const hisn = old?.hisn;
   let mushaf = old?.mushaf;
   if (force || !mushaf?.searchFile) {
     console.log('Downloading the Uthmani text …');
@@ -507,7 +510,7 @@ async function sync({ force }) {
     hadith = await syncHadith();
   }
 
-  writeFileSync(MANIFEST_PATH, JSON.stringify({ mushaf, quran, hadith }, null, 2) + '\n');
+  writeFileSync(MANIFEST_PATH, JSON.stringify({ mushaf, hisn, quran, hadith }, null, 2) + '\n');
   for (const q of quran) console.log(`✓ ${q.key} v${q.version}`);
   for (const l of Object.values(hadith.languages)) {
     console.log(`✓ hadith/${l.language} v${l.version} (${l.count})`);
