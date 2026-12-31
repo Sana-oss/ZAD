@@ -68,17 +68,6 @@ export interface PrayerLocation {
   cityName?: string;
 }
 
-export interface QuranSurah {
-  number: number;
-  name: string;
-  englishName: string;
-  revelationType: 'Meccan' | 'Medinan' | 'مكية' | 'مدنية';
-  verses: {
-    number: number;
-    text: string;
-  }[];
-}
-
 /** A label the source publishes in both interface languages. */
 export interface LocalizedText {
   ar: string;

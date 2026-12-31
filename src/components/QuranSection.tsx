@@ -48,6 +48,9 @@ const VerseMarker: React.FC<{ number: number }> = ({ number }) => {
   );
 };
 
+/** Search results shown at first, and added by "show more". */
+const RESULTS_STEP = 50;
+
 export const QuranSection: React.FC = () => {
   const { 
     settings, 
@@ -158,6 +161,7 @@ export const QuranSection: React.FC = () => {
     return ch && verse >= 1 && verse <= ch.versesCount ? { surah, verse, name: ch.nameArabic } : null;
   })();
 
+  const [shownResults, setShownResults] = useState(RESULTS_STEP);
   // Full-text verse search (debounced), only while that tab is open.
   useEffect(() => {
     const q = quranSearchQuery.trim();
@@ -173,7 +177,10 @@ export const QuranSection: React.FC = () => {
     const timer = window.setTimeout(async () => {
       try {
         const r = await quranService.searchQuran(q);
-        if (!cancelled) setVerseResults(r);
+        if (!cancelled) {
+          setVerseResults(r);
+          setShownResults(RESULTS_STEP);
+        }
       } catch {
         if (!cancelled) {
           setVerseResults([]);
@@ -1332,7 +1339,7 @@ createPortal(<>
               )}
               {searchFailed && (
                 <p className="arabic-text text-xs font-semibold text-red-500 text-center py-4">
-                  تعذّر البحث. تحقق من الاتصال بالإنترنت.
+                  تعذّر البحث. حاول مرة أخرى.
                 </p>
               )}
               {!searchingVerses && !searchFailed && !verseRef && quranSearchQuery.trim().length >= 2 && verseResults.length === 0 && (
@@ -1343,7 +1350,7 @@ createPortal(<>
                   {verseResults.length} نتيجة
                 </p>
               )}
-              {verseResults.map((r) => {
+              {verseResults.slice(0, shownResults).map((r) => {
                 const [sn, vn] = r.verseKey.split(':').map(Number);
                 const ch = chapters.find((x) => x.id === sn);
                 return (
@@ -1360,11 +1367,20 @@ createPortal(<>
                       <span className="arabic-text text-xs font-black text-text-primary">سورة {ch?.nameArabic ?? sn}</span>
                     </div>
                     <span className="quran-text block text-xl leading-[2.1] text-text-primary line-clamp-4" dir="rtl">
-                      {r.textUthmani.replace(/<[^>]+>/g, '')}
+                      {r.textUthmani}
                     </span>
                   </button>
                 );
               })}
+              {verseResults.length > shownResults && (
+                <button
+                  onClick={() => setShownResults((n) => n + RESULTS_STEP)}
+                  className="arabic-text rounded-2xl border border-border-custom py-3 text-xs font-bold text-primary hover:bg-surface-muted cursor-pointer"
+                  id="more-verse-results"
+                >
+                  عرض المزيد
+                </button>
+              )}
             </div>
           )}
 

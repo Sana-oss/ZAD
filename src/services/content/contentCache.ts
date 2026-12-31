@@ -39,3 +39,16 @@ export async function writeCache<T>(key: string, data: T): Promise<void> {
     console.warn('Content cache write failed:', err);
   }
 }
+
+/** Deletes every saved value whose key starts with the prefix. */
+export async function removeCached(prefix: string): Promise<void> {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const start = keyUrl(prefix);
+    for (const request of await cache.keys()) {
+      if (request.url.startsWith(start)) await cache.delete(request);
+    }
+  } catch {
+    // Cache API unavailable: nothing to clean
+  }
+}

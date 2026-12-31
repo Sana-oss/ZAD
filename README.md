@@ -54,7 +54,7 @@ src/
 ├── App.tsx                 # Tab-based routing (home, adhkar, quran, hadith, prayer, settings, sources)
 ├── context/AppContext.tsx # Global state & user settings
 ├── components/            # UI sections (Home, Adhkar, Quran, Hadith, Prayer, Qibla, Settings, …)
-├── data/                  # Static datasets (adhkar, quran, daily tips, juz mapping; content/ is synced, never edit it)
+├── data/                  # Static datasets (adhkar, juz mapping; content/ is synced, never edit it)
 ├── hooks/                 # Custom hooks (e.g. useAdhanScheduler)
 ├── services/              # API/domain logic (prayer times, qibla, quran, hadith, quotes)
 └── types.ts               # Shared TypeScript types
@@ -65,6 +65,8 @@ src/
 - Translations and tafsirs: [QuranEnc.com](https://quranenc.com). Hadiths: [HadeethEnc.com](https://hadeethenc.com). Both by the IslamHouse team, used with permission.
 - Texts are shown exactly as published, always with their source, and stay free for every user. Render them only through `SourcedContent` (`src/components/content/`).
 - `npm run content:sync` downloads the latest versions into `src/data/content/` and updates `src/data/content-manifest.json`.
+- The Arabic mushaf (from Quran.com, which publishes no version) is only downloaded again with `npm run content:sync -- --force`.
+- `src/data/adhkarSources.json` links adhkar to their hadith; its quotes must match the published text word for word.
 - `npm run content:check` fails when a newer version was published or a bundled file was changed. It runs before every web and Android build; when it fails, run the sync and commit the result.
 - Both commands need Node.js 22.5 or newer.
 - Report errors in the texts to admin@islamhouse.com, or with "Report an error" under any text in the app.

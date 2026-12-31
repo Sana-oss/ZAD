@@ -48,6 +48,7 @@ const TOTAL_AYAT = 6236;
 
 const QURANENC = 'https://quranenc.com';
 const HADEETHENC = 'https://hadeethenc.com';
+const QURAN_COM = 'https://api.quran.com/api/v4';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = join(ROOT, 'src', 'data');
@@ -359,6 +360,8 @@ const isOutdated = (v) => !v.bundled || compareVersions(v.latest, v.bundled) > 0
 
 function verifyFiles(manifest) {
   const files = [
+    manifest.mushaf.file,
+    manifest.mushaf.searchFile,
     ...manifest.quran.map((q) => q.file),
     manifest.hadith.categories,
     ...Object.values(manifest.hadith.languages).flatMap((l) => l.files),
@@ -422,10 +425,71 @@ async function check({ allowOffline }) {
   return 1;
 }
 
+/** Letters only, without the spelling choices in which editions differ. */
+const lettersOf = (text) => text.replace(/[^\u0621-\u063A\u0641-\u064A\u0671]/g, '').replace(/[\u0621-\u0627\u0671]/g, '');
+
+/**
+ * The Uthmani text with its pages and juz, from api.quran.com. It publishes no
+ * version, so this runs only when the file is missing or with --force. Every
+ * verse is compared with the Arabic text of QuranEnc before it is accepted.
+ */
+async function syncMushaf() {
+  const { chapters } = await getJson(`${QURAN_COM}/chapters?language=ar`);
+  assert(chapters.length === TOTAL_SURAS, `Quran.com: ${chapters.length} suras`);
+  /** The verses in everyday spelling, only to search in; never displayed. */
+  const searchable = [];
+  const suras = await mapLimit(chapters, 6, async (c) => {
+    const [{ verses }, { result }] = await Promise.all([
+      getJson(`${QURAN_COM}/verses/by_chapter/${c.id}?language=ar&words=false&fields=text_qpc_hafs,text_imlaei_simple&per_page=300`),
+      getJson(`${QURANENC}/api/v1/translation/sura/${QURAN_TEXTS[0].key}/${c.id}`),
+    ]);
+    assert(verses.length === c.verses_count && result.length === verses.length, `Quran.com: sura ${c.id} is incomplete`);
+    searchable[c.id - 1] = verses.map((v) => v.text_imlaei_simple);
+    assert(searchable[c.id - 1].every(Boolean), `Quran.com: sura ${c.id} has no searchable text`);
+    return verses.map((v, i) => {
+      assert(v.verse_key === `${c.id}:${i + 1}`, `Quran.com: unexpected verse ${v.verse_key}`);
+      // The verse number is drawn by the app. Zero-width characters are not
+      // part of the text. Tatweel stays: it carries some of the harakat.
+      const text = v.text_qpc_hafs.replace(/[\s\u00A0]*[\u0660-\u0669]+$/, '').replace(/[\u200B-\u200D\uFEFF]/g, '');
+      assert(lettersOf(text) === lettersOf(result[i].arabic_text), `${v.verse_key} differs between Quran.com and QuranEnc`);
+      return [text, v.page_number, v.juz_number];
+    });
+  });
+  assert(suras.flat().length === TOTAL_AYAT, `Quran.com: ${suras.flat().length} verses`);
+
+  const data = {
+    chapters: chapters.map((c) => ({
+      id: c.id,
+      nameSimple: c.name_simple,
+      nameComplex: c.name_complex,
+      nameArabic: c.name_arabic,
+      versesCount: c.verses_count,
+      revelationPlace: c.revelation_place,
+      revelationOrder: c.revelation_order,
+      bismillahPre: c.bismillah_pre,
+      translatedName: c.translated_name?.name || c.name_simple,
+      pages: c.pages,
+    })),
+    suras,
+  };
+  return {
+    sourceUrl: 'https://quran.com',
+    fetchedAt: new Date().toISOString(),
+    file: writeContent('quran/mushaf.json', data),
+    searchFile: writeContent('quran/mushaf-search.json', searchable),
+  };
+}
+
 async function sync({ force }) {
   const old = readManifest();
   const versions = await listVersions(old);
   const needs = (id) => force || isOutdated(versions.find((v) => v.id === id));
+
+  let mushaf = old?.mushaf;
+  if (force || !mushaf?.searchFile) {
+    console.log('Downloading the Uthmani text …');
+    mushaf = await syncMushaf();
+  }
 
   const quran = [];
   for (const text of QURAN_TEXTS) {
@@ -443,7 +507,7 @@ async function sync({ force }) {
     hadith = await syncHadith();
   }
 
-  writeFileSync(MANIFEST_PATH, JSON.stringify({ quran, hadith }, null, 2) + '\n');
+  writeFileSync(MANIFEST_PATH, JSON.stringify({ mushaf, quran, hadith }, null, 2) + '\n');
   for (const q of quran) console.log(`✓ ${q.key} v${q.version}`);
   for (const l of Object.values(hadith.languages)) {
     console.log(`✓ hadith/${l.language} v${l.version} (${l.count})`);
