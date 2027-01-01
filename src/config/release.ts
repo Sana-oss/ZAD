@@ -38,7 +38,7 @@ export const APP_VERSION = '1.0.12';
  *    change ONLY this constant.
  */
 export const ANDROID_APK_URL =
-  'https://github.com/sana-oss/ZAD/releases/download/v1.0.12/ZAD-v1.0.11.apk';
+  'https://github.com/sana-oss/ZAD/releases/download/v1.0.12/ZAD-v1.0.12.apk';
 
 /** Official production web/PWA URL (GitHub Pages). */
 export const WEB_APP_URL = 'https://sana-oss.github.io/ZAD/';
