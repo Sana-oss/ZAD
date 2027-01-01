@@ -8,7 +8,7 @@ export interface Muezzin {
 
 /**
  * The recordings are public/sounds/<id>.mp3 for the website and res/raw/<id>.mp3
- * for the notifications of the Android app, each with its two parts:
+ * for the Android app (its notifications, and the page through SoundFiles.java), each with its two parts:
  * <id>_takbeer and <id>_call.
  */
 export const MUEZZINS: Muezzin[] = [

@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ServiceWorkerController;
 import android.webkit.WebView;
 
 import java.util.concurrent.atomic.AtomicReference;
@@ -44,6 +45,11 @@ public class MainActivity extends BridgeActivity {
         if (savedInstanceState != null) getIntent().removeExtra(EXTRA_TAPPED);
         registerPlugin(ShellPlugin.class);
         super.onCreate(savedInstanceState); // passes the intent to onNewIntent
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && getBridge() != null) {
+            // In place of the one Capacitor has just set.
+            ServiceWorkerController.getInstance().setServiceWorkerClient(new SoundFiles.WorkerClient(getBridge()));
+        }
 
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);

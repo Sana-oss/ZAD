@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ADHAN_TYPES, MUEZZINS, adhanChoice, adhanFile, fajrChoice } from '../src/data/adhanSounds';
 import { RECITERS, everyAyahVerseUrl } from '../src/services/quranAudio';
@@ -19,8 +19,10 @@ test('every muezzin has the adhan and its parts, the same on the website and in 
   }
   assert.equal(seen.size, MUEZZINS.length * 3);
   assert.ok(existsSync('android/app/src/main/res/raw/silence.mp3'));
-  assert.ok(existsSync('public/sounds/eid_takbeer.mp3'));
-  assert.equal(hash('android/app/src/main/res/raw/eid_takbeer_once.mp3'), hash('public/sounds/eid_takbeer_once.mp3'));
+  // The Android app has only those of res/raw.
+  for (const file of readdirSync('public/sounds')) {
+    assert.equal(hash(`android/app/src/main/res/raw/${file}`), hash(`public/sounds/${file}`), file);
+  }
 });
 
 test('choices of older versions keep their meaning', () => {
