@@ -28,6 +28,9 @@ import { useQuranText } from '../hooks/useQuranText';
 import { QuranText } from './content/QuranText';
 import { versesLabelAr } from '../utils/arabicPlural';
 import { JUZ_INFO, TOTAL_PAGES } from '../data/juzMapping';
+import { adhkarDay } from '../services/adhkarDay';
+import { portion } from '../services/khatma';
+import { PortionBar } from './khatma/PortionBar';
 
 const VerseMarker: React.FC<{ number: number }> = ({ number }) => {
   return (
@@ -44,6 +47,24 @@ const VerseMarker: React.FC<{ number: number }> = ({ number }) => {
       <span className="absolute inset-0 flex items-center justify-center font-sans text-[7.5px] font-bold text-current">
         {number}
       </span>
+    </span>
+  );
+};
+
+const BISMILLAH = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
+
+/** Name and bismillah of a surah that begins on the page; nothing before other verses. */
+const SurahOpening: React.FC<{ verse: QuranVerse; chapters: QuranChapter[]; color: string }> = ({ verse, chapters, color }) => {
+  if (verse.verseNumber !== 1) return null;
+  const surah = parseInt(verse.verseKey, 10);
+  return (
+    <span className="block select-none pb-4 pt-6 text-center" data-surah-opening={surah}>
+      <span className="arabic-text block text-xl font-bold text-primary">سورة {chapters.find((c) => c.id === surah)?.nameArabic}</span>
+      {surah !== 1 && surah !== 9 && (
+        <span className="quran-text mt-3 block text-2xl sm:text-3xl" style={{ color, textAlign: 'center' }}>
+          {BISMILLAH}
+        </span>
+      )}
     </span>
   );
 };
@@ -66,11 +87,13 @@ export const QuranSection: React.FC = () => {
     audioQueueIndex,
     setAudioQueueIndex,
     quranContinueTarget,
-    setQuranContinueTarget
+    setQuranContinueTarget,
+    quranPageTarget,
+    setQuranPageTarget
   } = useApp();
 
   const [chapters, setChapters] = useState<QuranChapter[]>([]);
-  const [selectedSurahNum, setSelectedSurahNum] = useState<number>(1);
+  const [selectedSurahNum, setSelectedSurahNum] = useState<number>(settings.quranProgress?.surahNumber ?? 1);
   const [verses, setVerses] = useState<QuranVerse[]>([]);
   
   const [loadingChapters, setLoadingChapters] = useState(true);
@@ -80,19 +103,21 @@ export const QuranSection: React.FC = () => {
   // Juz/Page view mode state
   const savedViewMode = settings.quranViewMode;
   const [viewMode, setViewMode] = useState<'surah' | 'juz' | 'page'>(
-    savedViewMode === 'surah' || savedViewMode === 'juz' || savedViewMode === 'page'
-      ? savedViewMode
-      : 'surah'
+    quranPageTarget
+      ? 'page'
+      : savedViewMode === 'surah' || savedViewMode === 'juz' || savedViewMode === 'page'
+        ? savedViewMode
+        : 'surah'
   );
   const [selectedJuzNum, setSelectedJuzNum] = useState<number>(1);
-  const [selectedPageNum, setSelectedPageNum] = useState<number>(1);
+  const [selectedPageNum, setSelectedPageNum] = useState<number>(quranPageTarget ?? 1);
   const [pageInput, setPageInput] = useState<string>('');
   const [juzsList, setJuzsList] = useState<JuzItem[]>([]);
   const [loadingJuzs, setLoadingJuzs] = useState(false);
 
   // Hover, active and copied state for individual verses (for continuous flow and popup actions)
-  const [hoveredVerseNumber, setHoveredVerseNumber] = useState<number | null>(null);
-  const [activeVerseNumber, setActiveVerseNumber] = useState<number | null>(null);
+  const [hoveredVerse, setHoveredVerse] = useState<string | null>(null);
+  const [activeVerse, setActiveVerse] = useState<string | null>(null);
   const [copiedVerseNumber, setCopiedVerseNumber] = useState<number | null>(null);
 
   // Quran.com Display Settings
@@ -315,6 +340,15 @@ export const QuranSection: React.FC = () => {
 
   const isAr = settings.language === 'ar';
 
+  // The pages of the khatma to read next, and whether this is one of them.
+  const wird = settings.khatma ? portion(settings.khatma, adhkarDay()) : null;
+  const inPortion = viewMode === 'page' && !!wird && selectedPageNum >= wird.from && selectedPageNum <= wird.to;
+  useEffect(() => {
+    if (inPortion && settings.khatma && settings.khatma.openPage !== selectedPageNum) {
+      updateSettings({ khatma: { ...settings.khatma, openPage: selectedPageNum } });
+    }
+  }, [inPortion, selectedPageNum]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Published texts from QuranEnc, loaded only once they are shown.
   const translation = useQuranText(
     quranEncProvider.resolveKey('translation', settings.quranTranslation),
@@ -384,7 +418,7 @@ export const QuranSection: React.FC = () => {
           data = await quranService.getVerses(selectedSurahNum);
         }
         setVerses(data);
-        if (viewMode === 'surah' && data.length > 0 && !quranContinueTarget) {
+        if (viewMode === 'surah' && data.length > 0 && !quranContinueTarget && settings.quranProgress?.surahNumber !== selectedSurahNum) {
           updateSettings({
             quranProgress: {
               surahNumber: selectedSurahNum,
@@ -401,6 +435,21 @@ export const QuranSection: React.FC = () => {
     };
     fetchVerses();
   }, [viewMode, selectedSurahNum, selectedJuzNum, selectedPageNum]);
+
+  // Opened from the tab rather than a link: go on where the reader stopped.
+  useEffect(() => {
+    if (viewMode === 'surah' && !quranContinueTarget && (settings.quranProgress?.verseNumber ?? 1) > 1) {
+      setQuranContinueTarget(settings.quranProgress);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The portion of a khatma is read page by page.
+  useEffect(() => {
+    if (!quranPageTarget) return;
+    setViewMode('page');
+    setSelectedPageNum(quranPageTarget);
+    setQuranPageTarget(null);
+  }, [quranPageTarget]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 2b. Apply "Continue Reading" target: switch to surah view and select the saved surah
   useEffect(() => {
@@ -426,9 +475,11 @@ export const QuranSection: React.FC = () => {
       requestAnimationFrame(() => {
         const el = document.getElementById(`verse-row-${n}`) ?? document.getElementById(`verse-inline-${n}`);
         if (el) {
-          const top = el.getBoundingClientRect().top + window.scrollY - (headerH + 140);
-          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-          setActiveVerseNumber(n);
+          // Within the line by which the scroll handler tells the current verse,
+          // and at once: on the way there it would save the verses passed.
+          const top = el.getBoundingClientRect().top + window.scrollY - (headerH + 95);
+          window.scrollTo({ top: Math.max(0, top) });
+          setActiveVerse(`${quranContinueTarget.surahNumber}:${n}`);
         }
       });
       setQuranContinueTarget(null);
@@ -822,7 +873,7 @@ createPortal(<>
                 }}
                 id="mushaf-bismillah"
               >
-                بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                {BISMILLAH}
               </div>
             )}
 
@@ -831,14 +882,15 @@ createPortal(<>
               /* 1. Translation / Stacked view - single cohesive column without cards */
               <div className="w-full max-w-[950px] mx-auto flex flex-col divide-y divide-border-custom/30" id="mushaf-verses-stacked">
                 {verses.map((v) => {
-                  const isPlaying = playingAudio && playingAudio.id === `quran_v_${selectedSurahNum}_${v.verseNumber}`;
+                  const isPlaying = playingAudio && playingAudio.id === `quran_v_${v.verseKey.replace(':', '_')}`;
                   const isSelectedForTafsir = activeTafsirVerse?.verseKey === v.verseKey;
-                  const isHovered = hoveredVerseNumber === v.verseNumber;
-                  const isActive = activeVerseNumber === v.verseNumber;
+                  const isHovered = hoveredVerse === v.verseKey;
+                  const isActive = activeVerse === v.verseKey;
 
                   return (
+                    <React.Fragment key={v.id}>
+                    {inPortion && <SurahOpening verse={v} chapters={chapters} color={quranTextColor} />}
                     <div 
-                      key={v.id} 
                       className={`group py-5 px-2 sm:py-6 sm:px-4 transition-all duration-200 flex flex-col gap-4 relative rounded-2xl ${
                         isSelectedForTafsir 
                           ? 'bg-primary/5' 
@@ -849,9 +901,9 @@ createPortal(<>
                               : 'bg-transparent'
                       }`}
                       id={`verse-row-${v.verseNumber}`}
-                      onMouseEnter={() => setHoveredVerseNumber(v.verseNumber)}
-                      onMouseLeave={() => setHoveredVerseNumber(null)}
-                      onClick={() => setActiveVerseNumber(activeVerseNumber === v.verseNumber ? null : v.verseNumber)}
+                      onMouseEnter={() => setHoveredVerse(v.verseKey)}
+                      onMouseLeave={() => setHoveredVerse(null)}
+                      onClick={() => setActiveVerse(activeVerse === v.verseKey ? null : v.verseKey)}
                     >
                       {/* Verse Text Header (Control row & Arabic text) */}
                       <div className="flex flex-col md:flex-row md:items-start justify-between gap-1 md:gap-4" id={`verse-top-row-${v.verseNumber}`}>
@@ -988,6 +1040,7 @@ createPortal(<>
                       )}
 
                     </div>
+                    </React.Fragment>
                   );
                 })}
               </div>
@@ -1007,15 +1060,16 @@ createPortal(<>
                   id="mushaf-verses-continuous"
                 >
                   {verses.map((v, idx) => {
-                    const isPlaying = playingAudio && playingAudio.id === `quran_v_${selectedSurahNum}_${v.verseNumber}`;
+                    const isPlaying = playingAudio && playingAudio.id === `quran_v_${v.verseKey.replace(':', '_')}`;
                     const isSelectedForTafsir = activeTafsirVerse?.verseKey === v.verseKey;
-                    const isHovered = hoveredVerseNumber === v.verseNumber;
-                    const isActive = activeVerseNumber === v.verseNumber;
+                    const isHovered = hoveredVerse === v.verseKey;
+                    const isActive = activeVerse === v.verseKey;
                     const prevPage = idx > 0 ? verses[idx - 1].pageNumber : undefined;
                     const startsNewPage = !!v.pageNumber && !!prevPage && v.pageNumber !== prevPage;
 
                     return (
                       <React.Fragment key={v.id}>
+                      {inPortion && <SurahOpening verse={v} chapters={chapters} color={quranTextColor} />}
                       {startsNewPage && (
                         <span
                           className="flex items-center gap-3 my-5 select-none font-sans text-[11px] font-bold text-text-secondary"
@@ -1039,11 +1093,11 @@ createPortal(<>
                                 : 'hover:bg-primary/5 hover:text-primary'
                         }`}
                         style={{ color: quranTextColor }}
-                        onMouseEnter={() => setHoveredVerseNumber(v.verseNumber)}
-                        onMouseLeave={() => setHoveredVerseNumber(null)}
+                        onMouseEnter={() => setHoveredVerse(v.verseKey)}
+                        onMouseLeave={() => setHoveredVerse(null)}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setActiveVerseNumber(activeVerseNumber === v.verseNumber ? null : v.verseNumber);
+                          setActiveVerse(activeVerse === v.verseKey ? null : v.verseKey);
                         }}
                         id={`verse-inline-${v.verseNumber}`}
                       >
@@ -1184,6 +1238,7 @@ createPortal(<>
                   if (viewMode === 'surah') setSelectedSurahNum((s) => Math.max(1, s - 1));
                   else if (viewMode === 'juz') setSelectedJuzNum((j) => Math.max(1, j - 1));
                   else setSelectedPageNum((p) => Math.max(1, p - 1));
+                  window.scrollTo({ top: 0 });
                 }}
                 disabled={
                   viewMode === 'surah'
@@ -1212,6 +1267,7 @@ createPortal(<>
                   if (viewMode === 'surah') setSelectedSurahNum((s) => Math.min(chapters.length || 114, s + 1));
                   else if (viewMode === 'juz') setSelectedJuzNum((j) => Math.min(JUZ_INFO.length, j + 1));
                   else setSelectedPageNum((p) => Math.min(TOTAL_PAGES, p + 1));
+                  window.scrollTo({ top: 0 });
                 }}
                 disabled={
                   viewMode === 'surah'
@@ -1227,6 +1283,8 @@ createPortal(<>
                 <ChevronLeft className="h-4 w-4" />
               </button>
             </div>
+
+            {inPortion && wird && <PortionBar page={selectedPageNum} portion={wird} />}
 
           </div>
 

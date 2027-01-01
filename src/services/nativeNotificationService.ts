@@ -23,7 +23,7 @@ const REMINDER_CHANNEL_ID = 'reminders_v1';
 const TEST_NOTIFICATION_ID = 2_000_000_000;
 /**
  * How many days ahead notifications are scheduled. Android allows an app 500
- * alarms, and a day of Ramadan can take 15.
+ * alarms, and a day of Ramadan can take 16.
  */
 export const SCHEDULE_DAYS = 30;
 // Adhan audio shipped in android/app/src/main/res/raw. Capacitor strips the
@@ -102,7 +102,7 @@ const createReminderChannel = async (): Promise<void> => {
   await LocalNotifications.createChannel({
     id: REMINDER_CHANNEL_ID,
     name: 'التذكيرات',
-    description: 'الأذكار، وحديث الجمعة، والتذكير قبل الصلاة في رمضان',
+    description: 'الأذكار، وورد الختمة، وحديث الجمعة، والتذكير قبل الصلاة في رمضان',
     importance: 3,
     visibility: 1,
     vibration: true,
@@ -158,7 +158,7 @@ const toNotification = async (r: Reminder): Promise<LocalNotification> => {
     body: r.body,
     schedule: { at: r.at, allowWhileIdle: true },
     channelId: REMINDER_CHANNEL_ID,
-    extra: { hadithId: r.hadithId, category: r.category },
+    extra: { hadithId: r.hadithId, category: r.category, khatma: r.khatma },
   };
   if (!r.hadithId) return notification;
   const hadith = await hadithService.getById(r.hadithId, 'ar');
@@ -207,11 +207,11 @@ export const scheduleSampleReminders = async (): Promise<boolean> => {
 
 /** Calls back with what a tapped reminder is about, also when the tap started the app. */
 export const onReminderTap = (
-  open: (target: { hadithId?: string; category?: ReminderCategory }) => void
+  open: (target: { hadithId?: string; category?: ReminderCategory; khatma?: boolean }) => void
 ): Promise<PluginListenerHandle> =>
   LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
-    const { hadithId, category } = notification.extra ?? {};
-    if (hadithId || category) open({ hadithId, category });
+    const { hadithId, category, khatma } = notification.extra ?? {};
+    if (hadithId || category || khatma) open({ hadithId, category, khatma });
   });
 
 /**

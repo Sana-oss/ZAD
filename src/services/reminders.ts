@@ -1,5 +1,5 @@
 /**
- * Friday, Ramadan and adhkar reminders: what to say and when. Pure calculation; the
+ * Friday, Ramadan, adhkar and khatma reminders: what to say and when. Pure calculation; the
  * scheduling itself is in nativeNotificationService.
  *
  * Only hadith ids are kept here. The texts come from the bundled HadeethEnc
@@ -19,6 +19,8 @@ export interface Reminder {
   hadithId?: string;
   /** The adhkar to open instead. */
   category?: ReminderCategory;
+  /** Opens the portion of the khatma. */
+  khatma?: true;
 }
 
 export interface ReminderInput {
@@ -30,6 +32,8 @@ export interface ReminderInput {
   adhkar: UserSettings['adhkarReminders'];
   /** Adhkar already finished on `day` (see adhkarDay.ts), which need no reminder. */
   done: { day: string; categories: ReminderCategory[] };
+  /** While a khatma is going on: its hour, and the day whose portion is read already. */
+  khatma: { time: string; doneDay?: string } | null;
 }
 
 type ReminderPrayer = Exclude<PrayerTime['id'], 'sunrise'>;
@@ -98,6 +102,13 @@ export const buildReminders = (input: ReminderInput, now = Date.now()): Reminder
       if (input.done.categories.includes(category) && adhkarDay(at) === input.done.day) return;
       list.push({ id: base + 30 + i, at, ...ADHKAR_TEXT[category], category });
     });
+
+    if (input.khatma) {
+      const at = zonedWallClockToDate(dateKey, input.khatma.time, deviceTimeZone());
+      if (adhkarDay(at) !== input.khatma.doneDay) {
+        list.push({ id: base + 33, at, title: 'ورد الختمة', body: 'حان وقت وردك من القرآن', khatma: true });
+      }
+    }
 
     const day = input.ramadan ? ramadanDay(dateKey, input.shift) : null;
     if (day === null) continue;

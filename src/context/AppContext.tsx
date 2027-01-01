@@ -22,6 +22,9 @@ interface AppContextType {
   setQuranSearchQuery: (query: string) => void;
   quranContinueTarget: { surahNumber: number; verseNumber: number } | null;
   setQuranContinueTarget: (target: { surahNumber: number; verseNumber: number } | null) => void;
+  /** A page of the mushaf to open, when reading the portion of a khatma. */
+  quranPageTarget: number | null;
+  setQuranPageTarget: (page: number | null) => void;
   adhkarSearchQuery: string;
   setAdhkarSearchQuery: (query: string) => void;
   dhikrCounts: Record<string, number>;
@@ -75,6 +78,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   quranTranslation: DEFAULT_TRANSLATION,
   quranTafsir: DEFAULT_TAFSIR,
   quranProgress: null,
+  khatmaReminder: { on: true, time: '20:00' },
   quranViewMode: 'surah',
   adhkarStreak: {
     count: 0,
@@ -107,6 +111,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeCategory, setActiveCategory] = useState<DhikrCategory | null>(null);
   const [quranSearchQuery, setQuranSearchQuery] = useState('');
   const [quranContinueTarget, setQuranContinueTarget] = useState<{ surahNumber: number; verseNumber: number } | null>(null);
+  const [quranPageTarget, setQuranPageTarget] = useState<number | null>(null);
   const [adhkarSearchQuery, setAdhkarSearchQuery] = useState('');
   const [day, setDay] = useState(() => adhkarDay());
   const [dhikrCounts, setDhikrCounts] = useState<Record<string, number>>(() => loadDhikrCounts(day));
@@ -267,6 +272,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setQuranSearchQuery,
         quranContinueTarget,
         setQuranContinueTarget,
+        quranPageTarget,
+        setQuranPageTarget,
         adhkarSearchQuery,
         setAdhkarSearchQuery,
         dhikrCounts,
