@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { Play, Pause, Square, X, Volume2, ChevronUp, ChevronDown, Repeat, Sparkles, Activity, SkipBack, SkipForward } from 'lucide-react';
-import { everyAyahVerseUrl, type QuranReciter } from '../services/quranAudio';
+import { everyAyahVerseUrl } from '../services/quranAudio';
+import { ReciterSelect } from './ReciterSelect';
 
 export const AudioPlayer: React.FC = () => {
   const {
@@ -23,6 +24,8 @@ export const AudioPlayer: React.FC = () => {
 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  /** The recitation did not load, most likely offline. */
+  const [failed, setFailed] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [repeatProgress, setRepeatProgress] = useState(1);
   const [maxRepeats, setMaxRepeats] = useState(1);
@@ -127,7 +130,7 @@ export const AudioPlayer: React.FC = () => {
       verse = parseInt(parts[3]) || 1;
     }
 
-    return everyAyahVerseUrl(surah, verse, rec as QuranReciter);
+    return everyAyahVerseUrl(surah, verse, rec);
   };
 
   // Handle Reciter change for Quran verses. The verse object is rebuilt with
@@ -146,6 +149,7 @@ export const AudioPlayer: React.FC = () => {
 
   const playCurrent = (audio: any, startRepeat: number, totalRepeats: number) => {
     stopAll();
+    setFailed(false);
 
     if (audio.isQuran || audio.audioUrl) {
       // Play via HTML5 Audio. Quran URLs are rebuilt from the selected reciter:
@@ -209,6 +213,14 @@ export const AudioPlayer: React.FC = () => {
         }
       });
 
+      // Load the next verse meanwhile, for a shorter pause between them.
+      const upcoming = audioQueueRef.current?.[audioQueueIndexRef.current + 1];
+      if (audio.isQuran && upcoming) {
+        const next = new Audio();
+        next.preload = 'auto';
+        next.src = getQuranUrl(upcoming.id, reciter);
+      }
+
       audioObj.play()
         .then(() => {
           if (!wantPlay) {
@@ -219,8 +231,16 @@ export const AudioPlayer: React.FC = () => {
           setAudioPlaying(true);
         })
         .catch((err) => {
-          console.error(`Audio playback failed for URL: ${url}`, err);
-          console.warn('All audio mirrors failed. Falling back to TTS.');
+          // Stopped or replaced before it began: nothing went wrong.
+          if (audioRef.current !== audioObj) return;
+          console.warn(`Audio playback failed for URL: ${url}`, err);
+          // The Quran is never read by a synthetic voice.
+          if (audio.isQuran) {
+            audioRef.current = null;
+            setAudioPlaying(false);
+            setFailed(true);
+            return;
+          }
           playTTS(audio.text, startRepeat, totalRepeats);
         });
     } else {
@@ -315,6 +335,8 @@ export const AudioPlayer: React.FC = () => {
       // Resume
       if (audioRef.current) {
         audioRef.current.play().then(() => setAudioPlaying(true));
+      } else if (playingAudio?.isQuran) {
+        playCurrent(playingAudio, repeatProgress, maxRepeats);
       } else if ('speechSynthesis' in window) {
         if (window.speechSynthesis.paused) {
           window.speechSynthesis.resume();
@@ -357,7 +379,7 @@ export const AudioPlayer: React.FC = () => {
   return (
     <div 
       className={`fixed bottom-[calc(4.5rem+var(--zad-inset-bottom))] md:bottom-6 left-4 right-4 md:left-auto md:right-6 z-40 transition-all duration-300 ease-in-out ${
-        isMinimized ? 'h-16 md:w-80' : 'h-auto md:w-[400px]'
+        isMinimized ? 'min-h-16 md:w-80' : 'h-auto md:w-[400px]'
       }`}
       id="floating-audio-player"
     >
@@ -365,6 +387,12 @@ export const AudioPlayer: React.FC = () => {
         
         {/* Sage-Green Aesthetic Accent Overlay */}
         <div className="absolute top-0 left-0 right-0 h-1 bg-primary/20 pointer-events-none" />
+
+        {failed && (
+          <p className="source-text text-xs font-semibold text-text-primary" dir={isAr ? 'rtl' : 'ltr'} role="alert" id="player-failed">
+            {isAr ? 'تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.' : 'The recitation could not be played. Check the connection and try again.'}
+          </p>
+        )}
 
         {/* Minimalized View Bar */}
         {isMinimized ? (
@@ -474,16 +502,7 @@ export const AudioPlayer: React.FC = () => {
             {/* Quranic Reciter Selection / Controls */}
             {playingAudio.isQuran && (
               <div className="flex items-center justify-between bg-primary/5 rounded-xl p-2 border border-primary/10 text-xs" id="player-reciter-box">
-                <select
-                  value={reciter}
-                  onChange={(e) => setReciter(e.target.value as any)}
-                  className="arabic-text text-[11px] font-semibold bg-surface border border-border-custom rounded-lg px-2 py-1 text-right focus:outline-none focus:border-primary cursor-pointer"
-                  id="select-reciter"
-                >
-                  <option value="alafasy">مشاري العفاسي</option>
-                  <option value="abdulbasit">عبد الباسط عبد الصمد</option>
-                  <option value="husary">محمود خليل الحصري</option>
-                </select>
+                <ReciterSelect id="select-reciter" />
                 <span className="arabic-text text-[10px] font-bold text-text-secondary">القارئ المفضل:</span>
               </div>
             )}

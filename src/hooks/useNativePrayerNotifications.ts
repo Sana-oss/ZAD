@@ -7,6 +7,7 @@ import { isFinished } from '../services/khatma';
 import { useOpenPortion } from './useOpenPortion';
 import { REMINDER_CATEGORIES } from '../services/reminders';
 import {
+  adhanChannelIds,
   cancelNotifications,
   isNativePlatform,
   onReminderTap,
@@ -27,13 +28,17 @@ export const useNativePrayerNotifications = (): void => {
   const method = settings.prayerMethod;
   const prayers = settings.prayerNotifications;
   const { fridayReminder: friday, ramadanReminders: ramadan, ramadanShift: shift, adhkarReminders: adhkar } = settings;
+  const { eidReminders: eid, eidShift } = settings;
   // As one string, so that finishing other adhkar schedules nothing anew.
   const doneToday = REMINDER_CATEGORIES.filter((c) => settings.adhkarCompletedToday[c]).join();
   const khatmaTime =
     settings.khatma && !isFinished(settings.khatma) && settings.khatmaReminder.on ? settings.khatmaReminder.time : null;
   const khatmaDoneDay = settings.khatma?.done?.day;
-  const enabled = isNativePlatform() && (khatmaTime !== null || prayers || friday || ramadan || REMINDER_CATEGORIES.some((c) => adhkar[c].on));
+  const enabled = isNativePlatform() && (khatmaTime !== null || prayers || friday || ramadan || eid || REMINDER_CATEGORIES.some((c) => adhkar[c].on));
   const prefs = settings.prayerNotificationPrefs;
+  const { adhanSettings } = settings;
+  // As one string: the volume is for the page only and schedules nothing anew.
+  const adhanChannels = Object.values(adhanChannelIds(adhanSettings)).join();
 
   useEffect(() => {
     const run = async (): Promise<void> => {
@@ -52,7 +57,7 @@ export const useNativePrayerNotifications = (): void => {
           categories: REMINDER_CATEGORIES.filter((c) => doneToday.split(',').includes(c)),
         };
         const khatma = khatmaTime ? { time: khatmaTime, doneDay: khatmaDoneDay } : null;
-        await syncNotifications({ days, prayers, prefs, reminders: { friday, ramadan, shift, adhkar, done, khatma } });
+        await syncNotifications({ days, prayers, prefs, adhan: adhanSettings, reminders: { friday, ramadan, shift, eid, eidShift, adhkar, done, khatma } });
       } catch (err) {
         console.error('Could not schedule the notifications:', err);
       }
@@ -74,7 +79,7 @@ export const useNativePrayerNotifications = (): void => {
     return () => {
       void resumeHandle?.remove();
     };
-  }, [location, method, enabled, prayers, prefs, friday, ramadan, shift, adhkar, doneToday, settings.adhkarDay, khatmaTime, khatmaDoneDay]);
+  }, [location, method, enabled, prayers, prefs, adhanChannels, friday, ramadan, shift, eid, eidShift, adhkar, doneToday, settings.adhkarDay, khatmaTime, khatmaDoneDay]);
 
   const open = useOpenPortion();
   const openPortion = useRef(open);
@@ -83,8 +88,14 @@ export const useNativePrayerNotifications = (): void => {
   // Tapping a reminder opens what it is about.
   useEffect(() => {
     if (!isNativePlatform()) return;
-    const handle = onReminderTap(({ hadithId, category, khatma }) => {
+    const handle = onReminderTap(({ hadithId, category, khatma, eid: takbeer }) => {
       if (khatma) return openPortion.current();
+      if (takbeer) {
+        setActiveTab('prayer');
+        // Once the page is there.
+        setTimeout(() => document.getElementById('eid-takbeer-card')?.scrollIntoView({ block: 'center' }), 400);
+        return;
+      }
       if (category) setActiveCategory(category);
       else if (hadithId) setOpenHadithId(hadithId);
       setActiveTab(category ? 'adhkar' : 'hadith');

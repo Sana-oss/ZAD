@@ -8,9 +8,8 @@ import {
   prayerInstantMs,
 } from '../services/prayerTimesService';
 import { adhanAudioService } from '../services/adhanAudioService';
+import { adhanChoice, fajrChoice, QUIET_ALERTS } from '../data/adhanSounds';
 import { showAppNotification } from '../services/notify';
-
-const DEFAULT_ADHAN = { soundOption: 'makkah' };
 
 /**
  * Plays the user's selected adhan when a prayer time arrives while the app is open:
@@ -33,8 +32,7 @@ export const useAdhanScheduler = (): void => {
   // sound the user actually picked so prayer-time playback is already armed.
   useEffect(() => {
     const unlock = () => {
-      const chosen = settingsRef.current.adhanSettings?.soundOption ?? DEFAULT_ADHAN.soundOption;
-      adhanAudioService.unlock(chosen);
+      if (!isNative) adhanAudioService.unlock(adhanChoice(settingsRef.current.adhanSettings));
     };
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
@@ -73,16 +71,18 @@ export const useAdhanScheduler = (): void => {
 
         if (prefs[prayer.id] === false) continue;
 
-        const adhanSettings = settings.adhanSettings ?? DEFAULT_ADHAN;
-        void adhanAudioService.playSound(adhanSettings.soundOption);
+        // Sunrise is the end of Fajr, not a prayer: no adhan.
+        const isPrayer = prayer.id !== 'sunrise';
+        const adhan = (prayer.id === 'fajr' ? fajrChoice : adhanChoice)(settings.adhanSettings);
+        if (isPrayer) void adhanAudioService.playAtPrayer(adhan);
 
         if ('Notification' in window && Notification.permission === 'granted') {
           void showAppNotification(`حان الآن وقت ${prayer.nameAr}`, {
             body:
-              adhanSettings.soundOption === 'vibration'
-                ? 'التنبيه بالاهتزاز'
-                : adhanSettings.soundOption === 'silent' || adhanSettings.soundOption === 'none'
-                  ? 'تنبيه صامت — حان وقت الصلاة'
+              !isPrayer
+                ? 'انتهى وقت صلاة الفجر'
+                : QUIET_ALERTS.some((s) => s.id === adhan.soundOption)
+                  ? 'حي على الصلاة'
                   : `أذان ${prayer.nameAr}`,
             icon: `${import.meta.env.BASE_URL}icons/icon-192.png`,
             dir: 'rtl',

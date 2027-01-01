@@ -9,15 +9,18 @@ import { hadithService } from './HadithService';
 import { dayNumber } from './hijri';
 import { buildReminders, SAMPLE_REMINDERS, type Reminder, type ReminderInput } from './reminders';
 import { DEFAULT_NOTIF_PREFS, zonedWallClockToDate, type PrayerTimesData } from './prayerTimesService';
-import type { ReminderCategory, UserSettings } from '../types';
+import { adhanChoice, adhanFile, fajrChoice } from '../data/adhanSounds';
+import type { AdhanSettings, ReminderCategory, UserSettings } from '../types';
 
-// Android 8+ locks a channel's sound once it has been created, so a channel
-// that was first created without sound can never be fixed in place. Bump the
-// id (and add the old one to LEGACY_CHANNEL_IDS) whenever the sound must change.
-const ANDROID_CHANNEL_ID = 'prayer_times_adhan_v2';
-const LEGACY_CHANNEL_IDS = ['prayer_times', 'prayer_times_adhan'];
+// Android fixes the sound of a channel when it is created, so each sound has a
+// channel of its own and only the chosen one exists. Raise the number if the
+// recordings change.
+const ADHAN_CHANNEL_PREFIX = 'adhan_v3_';
+const LEGACY_CHANNEL_IDS = ['prayer_times', 'prayer_times_adhan', 'prayer_times_adhan_v2'];
 // Reminders ring with the phone's own notification sound, never the adhan.
 const REMINDER_CHANNEL_ID = 'reminders_v1';
+// The sound of a channel is fixed: raise the number if the recording changes.
+const EID_CHANNEL_ID = 'eid_takbeer_v1';
 // Ids from here up are for the settings test buttons; outside the range used by
 // the schedule (dayIndex * 100 + n, roughly 2e6) and within int32.
 const TEST_NOTIFICATION_ID = 2_000_000_000;
@@ -26,9 +29,6 @@ const TEST_NOTIFICATION_ID = 2_000_000_000;
  * alarms, and a day of Ramadan can take 16.
  */
 export const SCHEDULE_DAYS = 30;
-// Adhan audio shipped in android/app/src/main/res/raw. Capacitor strips the
-// extension; missing files fall back to the system notification sound.
-const ANDROID_CHANNEL_SOUND = 'makkah';
 const TITLE_PREFIX = 'حان الآن وقت صلاة ';
 const BODY = 'حي على الصلاة';
 
@@ -64,24 +64,41 @@ export const ensureNativeNotificationPermission = async (): Promise<boolean> => 
   return permissionGranted(await LocalNotifications.requestPermissions());
 };
 
-const createPrayerChannel = async (): Promise<void> => {
-  if (Capacitor.getPlatform() !== 'android') return;
-  for (const id of LEGACY_CHANNEL_IDS) {
-    try {
-      await LocalNotifications.deleteChannel({ id });
-    } catch {
-      // Channel may not exist; nothing to delete.
-    }
+const adhanChannelId = (adhan: AdhanSettings): string =>
+  ADHAN_CHANNEL_PREFIX + (adhanFile(adhan) ?? adhan.soundOption);
+
+/** The channels of the saved choice: that of Fajr, which may be the same, and that of the other prayers. */
+export const adhanChannelIds = (saved?: AdhanSettings) => ({
+  fajr: adhanChannelId(fajrChoice(saved)),
+  other: adhanChannelId(adhanChoice(saved)),
+});
+
+/** Creates the channels of the chosen alerts, removes those of earlier choices, and returns their ids. */
+const createPrayerChannels = async (saved?: AdhanSettings): Promise<{ fajr: string; other: string }> => {
+  const ids = adhanChannelIds(saved);
+  if (Capacitor.getPlatform() !== 'android') return ids;
+  const { channels } = await LocalNotifications.listChannels();
+  for (const { id } of channels) {
+    const old = LEGACY_CHANNEL_IDS.includes(id) || (id.startsWith(ADHAN_CHANNEL_PREFIX) && id !== ids.fajr && id !== ids.other);
+    if (old) await LocalNotifications.deleteChannel({ id });
   }
-  await LocalNotifications.createChannel({
-    id: ANDROID_CHANNEL_ID,
-    name: 'Prayer Times',
-    description: 'تنبيهات مواقيت الصلاة',
-    importance: 4,
-    visibility: 1,
-    vibration: true,
-    sound: ANDROID_CHANNEL_SOUND,
-  });
+  const create = async (id: string, adhan: AdhanSettings, name: string) => {
+    const silent = adhan.soundOption === 'silent';
+    await LocalNotifications.createChannel({
+      id,
+      name,
+      description: 'تنبيهات مواقيت الصلاة',
+      // Low importance shows without a sound.
+      importance: silent ? 2 : 4,
+      visibility: 1,
+      vibration: !silent,
+      // A channel without a sound rings like any notification, so vibration alone needs a silent file.
+      sound: adhanFile(adhan) ?? (adhan.soundOption === 'vibration' ? 'silence' : undefined),
+    });
+  };
+  await create(ids.other, adhanChoice(saved), 'مواقيت الصلاة');
+  if (ids.fajr !== ids.other) await create(ids.fajr, fajrChoice(saved), 'أذان الفجر');
+  return ids;
 };
 
 // One at a time: a switch turned off while a schedule is being written must win.
@@ -97,7 +114,7 @@ export const cancelNotifications = async (): Promise<void> => {
   await inTurn(cancelAllNative);
 };
 
-const createReminderChannel = async (): Promise<void> => {
+const createReminderChannels = async (): Promise<void> => {
   if (Capacitor.getPlatform() !== 'android') return;
   await LocalNotifications.createChannel({
     id: REMINDER_CHANNEL_ID,
@@ -106,6 +123,15 @@ const createReminderChannel = async (): Promise<void> => {
     importance: 3,
     visibility: 1,
     vibration: true,
+  });
+  await LocalNotifications.createChannel({
+    id: EID_CHANNEL_ID,
+    name: 'تكبيرات العيد',
+    description: 'تذكير بصوت التكبير في أيام العيدين',
+    importance: 4,
+    visibility: 1,
+    vibration: true,
+    sound: 'eid_takbeer_once',
   });
 };
 
@@ -118,10 +144,11 @@ export interface ScheduleInput {
   /** Adhan notifications at the prayer times. */
   prayers: boolean;
   prefs?: UserSettings['prayerNotificationPrefs'];
+  adhan?: AdhanSettings;
   reminders: Omit<ReminderInput, 'days'>;
 }
 
-const buildAdhanNotifications = (input: ScheduleInput): LocalNotification[] => {
+const buildAdhanNotifications = (input: ScheduleInput, channels: { fajr: string; other: string }): LocalNotification[] => {
   const prefs = input.prefs ?? DEFAULT_NOTIF_PREFS;
   const now = Date.now();
   const list: LocalNotification[] = [];
@@ -139,10 +166,11 @@ const buildAdhanNotifications = (input: ScheduleInput): LocalNotification[] => {
       const dayIndex = dayNumber(data.dateKey);
       list.push({
         id: notificationId(dayIndex, p.id),
-        title: `${TITLE_PREFIX}${p.nameAr}`,
-        body: BODY,
+        // Sunrise is the end of Fajr, not a prayer: no adhan.
+        ...(p.id === 'sunrise'
+          ? { title: 'أشرقت الشمس', body: 'انتهى وقت صلاة الفجر', channelId: REMINDER_CHANNEL_ID }
+          : { title: `${TITLE_PREFIX}${p.nameAr}`, body: BODY, channelId: p.id === 'fajr' ? channels.fajr : channels.other }),
         schedule: { at, allowWhileIdle: true },
-        channelId: ANDROID_CHANNEL_ID,
         extra: { prayerId: p.id },
       });
     }
@@ -157,8 +185,8 @@ const toNotification = async (r: Reminder): Promise<LocalNotification> => {
     title: r.title,
     body: r.body,
     schedule: { at: r.at, allowWhileIdle: true },
-    channelId: REMINDER_CHANNEL_ID,
-    extra: { hadithId: r.hadithId, category: r.category, khatma: r.khatma },
+    channelId: r.eid ? EID_CHANNEL_ID : REMINDER_CHANNEL_ID,
+    extra: { hadithId: r.hadithId, category: r.category, khatma: r.khatma, eid: r.eid },
   };
   if (!r.hadithId) return notification;
   const hadith = await hadithService.getById(r.hadithId, 'ar');
@@ -184,9 +212,9 @@ const replaceSchedule = async (input: ScheduleInput): Promise<void> => {
   const reminders = await Promise.all(
     buildReminders({ days: input.days, ...input.reminders }).map(toNotification)
   );
-  const notifications = [...(input.prayers ? buildAdhanNotifications(input) : []), ...reminders];
-  await createPrayerChannel();
-  await createReminderChannel();
+  const channels = await createPrayerChannels(input.adhan);
+  await createReminderChannels();
+  const notifications = [...(input.prayers ? buildAdhanNotifications(input, channels) : []), ...reminders];
   await cancelAllNative();
   if (notifications.length > 0) await LocalNotifications.schedule({ notifications });
 };
@@ -195,7 +223,7 @@ const replaceSchedule = async (input: ScheduleInput): Promise<void> => {
 export const scheduleSampleReminders = async (): Promise<boolean> => {
   if (!isNativePlatform()) return false;
   if (!(await ensureNativeNotificationPermission())) return false;
-  await createReminderChannel();
+  await createReminderChannels();
   const at = new Date(Date.now() + 60_000);
   await LocalNotifications.schedule({
     notifications: await Promise.all(
@@ -207,11 +235,11 @@ export const scheduleSampleReminders = async (): Promise<boolean> => {
 
 /** Calls back with what a tapped reminder is about, also when the tap started the app. */
 export const onReminderTap = (
-  open: (target: { hadithId?: string; category?: ReminderCategory; khatma?: boolean }) => void
+  open: (target: { hadithId?: string; category?: ReminderCategory; khatma?: boolean; eid?: boolean }) => void
 ): Promise<PluginListenerHandle> =>
   LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
-    const { hadithId, category, khatma } = notification.extra ?? {};
-    if (hadithId || category || khatma) open({ hadithId, category, khatma });
+    const { hadithId, category, khatma, eid } = notification.extra ?? {};
+    if (hadithId || category || khatma || eid) open({ hadithId, category, khatma, eid });
   });
 
 /**
@@ -219,18 +247,18 @@ export const onReminderTap = (
  * channel, so the sound/volume/silent-mode behaviour can be verified without
  * waiting for a prayer. Returns false when notifications are not permitted.
  */
-export const scheduleTestNotification = async (): Promise<boolean> => {
+export const scheduleTestNotification = async (adhan?: AdhanSettings): Promise<boolean> => {
   if (!isNativePlatform()) return false;
   if (!(await ensureNativeNotificationPermission())) return false;
-  await createPrayerChannel();
+  const { other: channelId } = await createPrayerChannels(adhan);
   await LocalNotifications.schedule({
     notifications: [
       {
         id: TEST_NOTIFICATION_ID,
         title: 'إشعار تجريبي',
-        body: 'إذا سمعت الأذان فالإعدادات سليمة',
+        body: 'هكذا يصلك التنبيه عند دخول وقت الصلاة',
         schedule: { at: new Date(Date.now() + 60_000), allowWhileIdle: true },
-        channelId: ANDROID_CHANNEL_ID,
+        channelId,
       },
     ],
   });

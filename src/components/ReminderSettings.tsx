@@ -13,13 +13,13 @@ const ADHKAR_NAMES: Record<ReminderCategory, { ar: string; en: string }> = {
   sleep: { ar: 'أذكار النوم', en: 'Sleep adhkar' },
 };
 
-/** Adhkar, khatma, Friday and Ramadan reminders. Android app only: a closed website cannot notify. */
+/** Adhkar, khatma, Friday, Ramadan and Eid reminders. Android app only: a closed website cannot notify. */
 export const ReminderSettings: React.FC = () => {
   const { settings, updateSettings } = useApp();
   const isAr = settings.language === 'ar';
   const [status, setStatus] = useState<'idle' | 'scheduled' | 'denied' | 'error'>('idle');
 
-  const toggle = async (key: 'fridayReminder' | 'ramadanReminders', on: boolean) => {
+  const toggle = async (key: 'fridayReminder' | 'ramadanReminders' | 'eidReminders', on: boolean) => {
     updateSettings({ [key]: on && (await ensureNativeNotificationPermission()) });
   };
 
@@ -38,6 +38,10 @@ export const ReminderSettings: React.FC = () => {
 
   const friday = isAr ? 'رسالة الجمعة' : 'Friday message';
   const ramadan = isAr ? 'تذكيرات رمضان' : 'Ramadan reminders';
+  const eid = isAr ? 'تكبيرات العيد' : 'Eid takbeer';
+  const eidShiftLabel = isAr
+    ? 'العيد في بلدك مقارنة بتقويم أم القرى'
+    : 'Eid in your country, compared with Umm al-Qura';
   const shifts = [
     { value: -1, label: isAr ? 'قبله بيوم' : 'Day earlier' },
     { value: 0, label: isAr ? 'أم القرى' : 'Umm al-Qura' },
@@ -86,10 +90,34 @@ export const ReminderSettings: React.FC = () => {
           </div>
         )}
       </div>
+      <div>
+        <Row
+          title={eid}
+          note={
+            isAr
+              ? 'بصوت التكبير: مغرب ليلة الفطر وفجر يومه، وكل فجر من يوم عرفة إلى آخر أيام التشريق'
+              : 'With the takbeer: at Maghrib before al-Fitr and its Fajr, and every Fajr from Arafah to the last day of Tashreeq'
+          }
+        >
+          <Switch id="switch-eid" label={eid} on={settings.eidReminders} onChange={(on) => toggle('eidReminders', on)} />
+        </Row>
+        {settings.eidReminders && (
+          <div className="pb-3">
+            <p className="source-text mb-1.5 text-xs text-text-secondary">{eidShiftLabel}</p>
+            <Segmented
+              id="eid-shift"
+              label={eidShiftLabel}
+              options={shifts}
+              value={settings.eidShift}
+              onChange={(eidShift) => updateSettings({ eidShift })}
+            />
+          </div>
+        )}
+      </div>
       <TryRow
         id="btn-sample-reminders"
         title={isAr ? 'تجربة التذكيرات' : 'Try the reminders'}
-        note={isAr ? 'نموذج للجمعة ولرمضان وللأذكار بعد دقيقة' : 'A Friday, a Ramadan and an adhkar sample in a minute'}
+        note={isAr ? 'نموذج للجمعة ولرمضان وللأذكار وللعيد بعد دقيقة' : 'A Friday, a Ramadan, an adhkar and an Eid sample in a minute'}
         status={status}
         onTry={sendSamples}
       />
