@@ -1,148 +1,84 @@
-import { ADHAN_SOUND_OPTIONS } from '../data/adhanSounds';
+import { adhanFile } from '../data/adhanSounds';
+import type { AdhanSettings } from '../types';
 import { showAppNotification } from './notify';
 
+/** Plays the adhan on the page: at prayer times on the website, and to try one out. */
 class AdhanAudioService {
-  private static audioElement: HTMLAudioElement | null = null;
-  private static volumeLevel = 80; // percent — kept here so it applies even before the element exists.
-  /** Incremented on every real playback so a pending unlock() can tell it lost the element. */
-  private static playToken = 0;
+  private audio: HTMLAudioElement | null = null;
+  /** Counts the real playbacks, so that a pending unlock() can tell it lost the element. */
+  private playToken = 0;
 
-  /** Prefix a relative audio path with the app base path (e.g. /ZAD/ on GH Pages). */
-  private static prefixBase(url: string): string {
-    // Absolute / inline / object URLs are used as-is.
-    if (/^(https?:|data:|blob:)/.test(url)) return url;
-    // Relative paths must be prefixed with the app base path.
-    const base = import.meta.env.BASE_URL || '/';
-    return base + url.replace(/^\//, '');
+  private element(): HTMLAudioElement {
+    this.audio ??= new Audio();
+    this.audio.preload = 'auto';
+    return this.audio;
   }
 
-  /** Resolve the audio file for a saved sound option id ('makkah', 'vibration', ...). */
-  static resolveUrl(soundId: string): string | undefined {
-    const url = ADHAN_SOUND_OPTIONS.find((s) => s.id === soundId)?.audioUrl;
-    if (!url) return undefined;
-    return AdhanAudioService.prefixBase(url);
-  }
+  private static url = (file: string) => `${import.meta.env.BASE_URL}sounds/${file}.mp3`;
 
-  static supportsVibration(): boolean {
-    return typeof navigator !== 'undefined' && 'vibrate' in navigator && typeof navigator.vibrate === 'function';
-  }
-
-  /**
-   * Play a sound option by id. Non-audio options are handled explicitly:
-   * - 'vibration': device vibration pattern
-   * - 'silent' / 'none': no-op (notification-only alerting)
-   */
-  static async playSound(soundId: string, audioUrl?: string): Promise<void> {
-    try {
-      if (soundId === 'vibration') {
-        if (AdhanAudioService.supportsVibration()) {
-          navigator.vibrate([500, 200, 500, 200, 500]);
-        }
-        return;
-      }
-
-      if (soundId === 'none' || soundId === 'silent') {
-        return;
-      }
-
-      // When an explicit URL is supplied (e.g. from the settings preview buttons) it
-      // is a raw relative path and still needs the base prefix on GH Pages.
-      const url = audioUrl
-        ? AdhanAudioService.prefixBase(audioUrl)
-        : AdhanAudioService.resolveUrl(soundId);
-      if (!url) {
-        return;
-      }
-
-      if (!AdhanAudioService.audioElement) {
-        AdhanAudioService.audioElement = new Audio();
-        AdhanAudioService.audioElement.preload = 'auto';
-      }
-
-      const audio = AdhanAudioService.audioElement;
-      // Any pending unlock() must not pause/mute this playback.
-      AdhanAudioService.playToken += 1;
-      // Apply the stored level on every playback (fixes first-play ignoring the slider).
-      audio.volume = Math.min(Math.max(AdhanAudioService.volumeLevel / 100, 0), 1);
-      // unlock() primes the element muted; make sure the real adhan is audible.
-      audio.muted = false;
-      audio.src = url;
-      audio.load();
-
-      try {
-        await audio.play();
-      } catch {
-        void showAppNotification('حان وقت الصلاة', {
-          body: 'تعذر تشغيل صوت الأذان. الرجاء التحقق من مستوى الصوت.',
-          icon: `${import.meta.env.BASE_URL}icons/icon-192.png`,
-          dir: 'rtl',
-        });
-      }
-    } catch (error) {
-      console.error('Audio error:', error);
+  /** Resolves to false when the adhan could not begin. */
+  async play(adhan: AdhanSettings, onEnd?: () => void): Promise<boolean> {
+    const file = adhanFile(adhan);
+    if (!file) {
+      if (adhan.soundOption === 'vibration') navigator.vibrate?.([500, 200, 500, 200, 500]);
+      return true;
     }
-  }
-
-  static stopSound(): void {
-    if (AdhanAudioService.audioElement) {
-      AdhanAudioService.audioElement.pause();
-      AdhanAudioService.audioElement.currentTime = 0;
-    }
-  }
-
-  /**
-   * Warm up audio on the first user gesture so later programmatic playback
-   * (at prayer time) is allowed by browser autoplay policies. We prime the
-   * persistent HTMLAudioElement (the one actually used for playback) rather
-   * than a throwaway AudioContext, since the latter does not arm the element.
-   *
-   * Pass the sound the user actually chose: priming a fixed file would make
-   * prayer-time playback download the real one from scratch (up to 6.5 MB),
-   * and users on 'none'/'silent'/'vibration' would stream 400 KB for nothing.
-   */
-  static unlock(soundId = 'makkah'): void {
-    if (soundId === 'none' || soundId === 'silent' || soundId === 'vibration') return;
+    const audio = this.element();
+    const token = (this.playToken += 1);
+    // unlock() plays it muted.
+    audio.muted = false;
+    audio.onended = onEnd ?? null;
+    audio.src = AdhanAudioService.url(file);
+    this.setVolume(adhan.volume);
     try {
-      if (!AdhanAudioService.audioElement) {
-        AdhanAudioService.audioElement = new Audio();
-        AdhanAudioService.audioElement.preload = 'auto';
-        AdhanAudioService.audioElement.volume = Math.min(Math.max(AdhanAudioService.volumeLevel / 100, 0), 1);
-      }
-      const audio = AdhanAudioService.audioElement;
-      const url = AdhanAudioService.resolveUrl(soundId);
-      if (!url) {
-        return;
-      }
-      const token = AdhanAudioService.playToken;
-      const wasMuted = audio.muted;
-      // Muted silent playback inside the gesture arms the element for
-      // sticky-activation policies without an audible blip.
-      audio.muted = true;
-      audio.src = url;
-      void audio
-        .play()
-        .then(() => {
-          // A real playback started meanwhile (e.g. the preview button that
-          // triggered this gesture) — leave it alone.
-          if (token !== AdhanAudioService.playToken) return;
-          audio.pause();
-          audio.muted = wasMuted;
-        })
-        .catch(() => {
-          if (token === AdhanAudioService.playToken) audio.muted = wasMuted;
-        });
+      await audio.play();
+      return true;
     } catch {
-      // ignore — best effort only
+      // Stopped, or another one chosen, before this one began.
+      return token !== this.playToken;
     }
   }
 
-  static setVolume(volume: number): void {
-    const safe = Math.min(Math.max(volume / 100, 0), 1);
-    AdhanAudioService.volumeLevel = volume;
-    if (AdhanAudioService.audioElement) {
-      AdhanAudioService.audioElement.volume = safe;
-    }
+  /** At a prayer time, when nobody may be looking at the page. */
+  async playAtPrayer(adhan: AdhanSettings): Promise<void> {
+    if (await this.play(adhan)) return;
+    showAppNotification('حان وقت الصلاة', {
+      body: 'تعذر تشغيل صوت الأذان. الرجاء التحقق من مستوى الصوت.',
+      icon: `${import.meta.env.BASE_URL}icons/icon-192.png`,
+      dir: 'rtl',
+    });
+  }
+
+  stop(): void {
+    this.playToken += 1;
+    if (!this.audio) return;
+    this.audio.pause();
+    this.audio.currentTime = 0;
+  }
+
+  /**
+   * Plays the chosen adhan muted within the first gesture, because browsers
+   * allow later playback only on an element that has played in one.
+   */
+  unlock(adhan: AdhanSettings): void {
+    const file = adhanFile(adhan);
+    if (!file) return;
+    const audio = this.element();
+    const token = this.playToken;
+    audio.muted = true;
+    audio.src = AdhanAudioService.url(file);
+    audio
+      .play()
+      .then(() => {
+        // Unless the gesture itself began a real one.
+        if (token === this.playToken) audio.pause();
+      })
+      .catch(() => undefined);
+  }
+
+  setVolume(percent: number): void {
+    if (this.audio) this.audio.volume = Math.min(Math.max(percent / 100, 0), 1);
   }
 }
 
-export const adhanAudioService = AdhanAudioService;
+export const adhanAudioService = new AdhanAudioService();

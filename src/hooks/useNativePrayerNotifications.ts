@@ -7,6 +7,7 @@ import { isFinished } from '../services/khatma';
 import { useOpenPortion } from './useOpenPortion';
 import { REMINDER_CATEGORIES } from '../services/reminders';
 import {
+  adhanChannelId,
   cancelNotifications,
   isNativePlatform,
   onReminderTap,
@@ -34,6 +35,9 @@ export const useNativePrayerNotifications = (): void => {
   const khatmaDoneDay = settings.khatma?.done?.day;
   const enabled = isNativePlatform() && (khatmaTime !== null || prayers || friday || ramadan || REMINDER_CATEGORIES.some((c) => adhkar[c].on));
   const prefs = settings.prayerNotificationPrefs;
+  const { adhanSettings } = settings;
+  // As one string: the volume is for the page only and schedules nothing anew.
+  const adhanChannel = adhanChannelId(adhanSettings);
 
   useEffect(() => {
     const run = async (): Promise<void> => {
@@ -52,7 +56,7 @@ export const useNativePrayerNotifications = (): void => {
           categories: REMINDER_CATEGORIES.filter((c) => doneToday.split(',').includes(c)),
         };
         const khatma = khatmaTime ? { time: khatmaTime, doneDay: khatmaDoneDay } : null;
-        await syncNotifications({ days, prayers, prefs, reminders: { friday, ramadan, shift, adhkar, done, khatma } });
+        await syncNotifications({ days, prayers, prefs, adhan: adhanSettings, reminders: { friday, ramadan, shift, adhkar, done, khatma } });
       } catch (err) {
         console.error('Could not schedule the notifications:', err);
       }
@@ -74,7 +78,7 @@ export const useNativePrayerNotifications = (): void => {
     return () => {
       void resumeHandle?.remove();
     };
-  }, [location, method, enabled, prayers, prefs, friday, ramadan, shift, adhkar, doneToday, settings.adhkarDay, khatmaTime, khatmaDoneDay]);
+  }, [location, method, enabled, prayers, prefs, adhanChannel, friday, ramadan, shift, adhkar, doneToday, settings.adhkarDay, khatmaTime, khatmaDoneDay]);
 
   const open = useOpenPortion();
   const openPortion = useRef(open);

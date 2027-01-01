@@ -7,6 +7,7 @@ import {
   scheduleTestNotification,
 } from '../services/nativeNotificationService';
 import { Card, Row, Segmented, Switch } from './Controls';
+import { ReciterCard } from './ReciterCard';
 import { ReminderSettings } from './ReminderSettings';
 import { WidgetCard } from './WidgetCard';
 import { TryRow } from './TryRow';
@@ -26,7 +27,7 @@ export const SettingsSection: React.FC = () => {
 
   const handleTestNotification = async () => {
     try {
-      setTestStatus((await scheduleTestNotification()) ? 'scheduled' : 'denied');
+      setTestStatus((await scheduleTestNotification(settings.adhanSettings)) ? 'scheduled' : 'denied');
     } catch {
       setTestStatus('error');
     }
@@ -125,7 +126,7 @@ export const SettingsSection: React.FC = () => {
               <TryRow
                 id="btn-test-notification"
                 title={isAr ? 'تجربة تنبيه الصلاة' : 'Try the prayer alert'}
-                note={isAr ? 'يصل بعد دقيقة بصوت الأذان' : 'Arrives in a minute with the adhan'}
+                note={isAr ? 'يصل بعد دقيقة بالتنبيه الذي اخترته في صفحة الصلاة' : 'Arrives in a minute with the alert chosen on the prayer page'}
                 status={testStatus}
                 onTry={handleTestNotification}
               />
@@ -133,6 +134,7 @@ export const SettingsSection: React.FC = () => {
           </div>
         </Card>
 
+        <ReciterCard />
         <ContentSettingsCard />
         <GetZadSection />
       </div>

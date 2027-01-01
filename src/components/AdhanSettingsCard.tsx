@@ -1,29 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play, Square } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ADHAN_SOUND_OPTIONS, ADHAN_TYPES, AdhanSound } from '../data/adhanSounds';
+import { ADHAN_TYPES, DEFAULT_ADHAN, MUEZZINS, QUIET_ALERTS, adhanChoice } from '../data/adhanSounds';
 import { adhanAudioService } from '../services/adhanAudioService';
-import { AdhanSettings } from '../types';
+import { isNativePlatform } from '../services/nativeNotificationService';
+import type { AdhanSettings } from '../types';
 import { Segmented } from './Controls';
-
-const DEFAULT_ADHAN: AdhanSettings = { type: 'full_adhan', soundOption: 'makkah', volume: 80 };
-const PREVIEW_MS = 30000;
-
-const basicSounds = ADHAN_SOUND_OPTIONS.filter((s) => s.category === 'basic');
-const muezzins = ADHAN_SOUND_OPTIONS.filter((s) => s.category === 'muezzin');
 
 /** One choice of a radio group, with a button to listen to it when it has a sound. */
 const SoundOption: React.FC<{
   group: string;
   label: string;
   checked: boolean;
-  isNew?: boolean;
   onSelect: () => void;
   playing?: boolean;
   onPlay?: () => void;
   id: string;
   isAr: boolean;
-}> = ({ group, label, checked, isNew, onSelect, playing, onPlay, id, isAr }) => (
+}> = ({ group, label, checked, onSelect, playing, onPlay, id, isAr }) => (
   <div className="flex items-center gap-2">
     <label className="source-text flex flex-1 cursor-pointer items-center gap-3 py-2.5 text-sm text-text-primary">
       <input
@@ -35,17 +29,12 @@ const SoundOption: React.FC<{
         id={id}
       />
       <span className={checked ? 'font-bold' : ''}>{label}</span>
-      {isNew && (
-        <span className="rounded-full bg-accent-gold/15 px-2 text-[11px] font-semibold text-accent-gold">
-          {isAr ? 'جديد' : 'New'}
-        </span>
-      )}
     </label>
     {onPlay && (
       <button
         onClick={onPlay}
         aria-label={`${playing ? (isAr ? 'إيقاف' : 'Stop') : isAr ? 'استمع إلى' : 'Listen to'} ${label}`}
-        className="rounded-full p-2.5 text-primary transition-colors hover:bg-primary/10"
+        className="rounded-full p-2.5 text-primary transition-colors hover:bg-primary/10 dark:text-text-primary"
       >
         {playing ? <Square className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
       </button>
@@ -56,51 +45,32 @@ const SoundOption: React.FC<{
 export const AdhanSettingsCard: React.FC = () => {
   const { settings, updateSettings } = useApp();
   const isAr = settings.language === 'ar';
-  const adhan = settings.adhanSettings ?? DEFAULT_ADHAN;
+  const isNative = isNativePlatform();
+  const adhan = adhanChoice(settings.adhanSettings);
+  const byMuezzin = MUEZZINS.some((m) => m.id === adhan.soundOption);
+  const type = ADHAN_TYPES.find((t) => t.id === adhan.type)!;
   const [playing, setPlaying] = useState<string | null>(null);
-  const stopTimer = useRef<number | undefined>(undefined);
-
-  const update = (change: Partial<AdhanSettings>) => updateSettings({ adhanSettings: { ...adhan, ...change } });
 
   const stop = () => {
-    window.clearTimeout(stopTimer.current);
-    adhanAudioService.stopSound();
+    adhanAudioService.stop();
     setPlaying(null);
   };
+  useEffect(() => () => adhanAudioService.stop(), []);
 
-  useEffect(() => () => window.clearTimeout(stopTimer.current), []);
+  const play = async (choice: AdhanSettings) => {
+    setPlaying(choice.soundOption);
+    const began = await adhanAudioService.play(choice, () => setPlaying(null));
+    if (!began) setPlaying(null);
+  };
 
-  const play = (sound: AdhanSound) => {
+  /** Saves the choice and lets it be heard. */
+  const choose = (change: Partial<AdhanSettings>) => {
+    const next = { ...adhan, ...change };
+    updateSettings({ adhanSettings: next });
     stop();
-    if (sound.audioUrl) {
-      setPlaying(sound.id);
-      stopTimer.current = window.setTimeout(() => setPlaying(null), PREVIEW_MS);
-      adhanAudioService.setVolume(adhan.volume);
-    }
-    // Without a file, 'vibration' shakes the phone once; the quiet ones do nothing.
-    void adhanAudioService.playSound(sound.id, sound.audioUrl);
+    if (MUEZZINS.some((m) => m.id === next.soundOption)) void play(next);
+    else void adhanAudioService.play(next); // 'vibration' shakes the phone once
   };
-
-  const select = (sound: AdhanSound) => {
-    update({ soundOption: sound.id });
-    play(sound);
-  };
-
-  const byMuezzin = muezzins.some((s) => s.id === adhan.soundOption);
-  const option = (sound: AdhanSound, group: string) => (
-    <SoundOption
-      key={sound.id}
-      id={`sound-${sound.id}`}
-      group={group}
-      label={isAr ? sound.nameAr : sound.nameEn}
-      checked={adhan.soundOption === sound.id}
-      isNew={sound.isNew}
-      onSelect={() => select(sound)}
-      playing={playing === sound.id}
-      onPlay={sound.audioUrl ? () => (playing === sound.id ? stop() : play(sound)) : undefined}
-      isAr={isAr}
-    />
-  );
 
   return (
     <section
@@ -113,35 +83,43 @@ export const AdhanSettingsCard: React.FC = () => {
         {isAr ? 'صوت الأذان' : 'Adhan sound'}
       </h2>
 
-      <div className="mb-5">
-        <Segmented
-          id="adhan-type-tabs"
-          label={isAr ? 'نوع الأذان' : 'Kind of adhan'}
-          options={ADHAN_TYPES.map((t) => ({ value: t.id, label: isAr ? t.labelAr : t.labelEn }))}
-          value={adhan.type}
-          onChange={(type) => update({ type })}
-        />
-      </div>
+      {byMuezzin && (
+        <div className="mb-4">
+          <Segmented
+            id="adhan-type-tabs"
+            label={isAr ? 'نوع الأذان' : 'Kind of adhan'}
+            options={ADHAN_TYPES.map((t) => ({ value: t.id, label: isAr ? t.labelAr : t.labelEn }))}
+            value={adhan.type}
+            onChange={(id) => choose({ type: id })}
+          />
+          <p className="source-text mt-2 text-xs text-text-secondary" id="adhan-type-note">
+            {isAr ? type.noteAr : type.noteEn}
+          </p>
+        </div>
+      )}
 
-      <label className="source-text mb-3 block text-sm text-text-primary" id="volume-control">
-        <span className="mb-1 flex justify-between">
-          {isAr ? 'مستوى الصوت' : 'Volume'}
-          <span className="font-bold text-primary">{adhan.volume}%</span>
-        </span>
-        <input
-          type="range"
-          min="0"
-          max="100"
-          value={adhan.volume}
-          onChange={(e) => {
-            const volume = Number(e.target.value);
-            adhanAudioService.setVolume(volume);
-            update({ volume });
-          }}
-          className="w-full cursor-pointer accent-[var(--primary)]"
-          id="volume-slider"
-        />
-      </label>
+      {/* Notifications ring at the volume of the phone; this one is for the page. */}
+      {!isNative && byMuezzin && (
+        <label className="source-text mb-3 block text-sm text-text-primary" id="volume-control">
+          <span className="mb-1 flex justify-between">
+            {isAr ? 'مستوى الصوت' : 'Volume'}
+            <span className="font-bold text-primary dark:text-text-primary">{adhan.volume}%</span>
+          </span>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={adhan.volume}
+            onChange={(e) => {
+              const volume = Number(e.target.value);
+              adhanAudioService.setVolume(volume);
+              updateSettings({ adhanSettings: { ...adhan, volume } });
+            }}
+            className="w-full cursor-pointer accent-[var(--primary)]"
+            id="volume-slider"
+          />
+        </label>
+      )}
 
       <fieldset className="border-t border-border-custom/70 pt-3" id="basic-sounds-section">
         <legend className="sr-only">{isAr ? 'طريقة التنبيه' : 'Alert'}</legend>
@@ -150,22 +128,48 @@ export const AdhanSettingsCard: React.FC = () => {
           group="adhan-alert"
           label={isAr ? 'أذان بصوت مؤذن' : 'Adhan by a muezzin'}
           checked={byMuezzin}
-          onSelect={() => select(muezzins.find((s) => s.id === DEFAULT_ADHAN.soundOption)!)}
+          onSelect={() => choose({ soundOption: DEFAULT_ADHAN.soundOption })}
           isAr={isAr}
         />
         {byMuezzin && (
           <fieldset className="mb-2 ms-2 border-s-2 border-border-custom ps-4" id="muezzin-sounds-section">
             <legend className="sr-only">{isAr ? 'المؤذن' : 'Muezzin'}</legend>
-            {muezzins.map((sound) => option(sound, 'adhan-muezzin'))}
+            {MUEZZINS.map((m) => (
+              <SoundOption
+                key={m.id}
+                id={`sound-${m.id}`}
+                group="adhan-muezzin"
+                label={isAr ? m.nameAr : m.nameEn}
+                checked={adhan.soundOption === m.id}
+                onSelect={() => choose({ soundOption: m.id })}
+                playing={playing === m.id}
+                onPlay={() => (playing === m.id ? stop() : void play({ ...adhan, soundOption: m.id }))}
+                isAr={isAr}
+              />
+            ))}
           </fieldset>
         )}
-        {basicSounds.map((sound) => option(sound, 'adhan-alert'))}
+        {QUIET_ALERTS.filter((a) => isNative || a.id !== 'phone').map((a) => (
+          <SoundOption
+            key={a.id}
+            id={`sound-${a.id}`}
+            group="adhan-alert"
+            label={isAr ? a.nameAr : a.nameEn}
+            checked={adhan.soundOption === a.id}
+            onSelect={() => choose({ soundOption: a.id })}
+            isAr={isAr}
+          />
+        ))}
       </fieldset>
 
       <p className="source-text mt-3 text-xs text-text-secondary">
-        {isAr
-          ? 'سيتم تشغيل الأذان المختار عند حلول وقت الصلاة ما دام التطبيق مفتوحاً'
-          : 'The chosen adhan plays at prayer time while the app is open'}
+        {isNative
+          ? isAr
+            ? 'يصلك هذا التنبيه عند دخول الوقت ولو كان التطبيق مغلقًا، بمستوى صوت الإشعارات في هاتفك.'
+            : 'This alert arrives at prayer time even with the app closed, at the notification volume of the phone.'
+          : isAr
+            ? 'سيتم تشغيل الأذان المختار عند حلول وقت الصلاة ما دام التطبيق مفتوحاً'
+            : 'The chosen adhan plays at prayer time while the app is open'}
       </p>
     </section>
   );

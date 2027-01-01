@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { ADHAN_TYPES, MUEZZINS, adhanChoice, adhanFile } from '../src/data/adhanSounds';
+import { RECITERS, everyAyahVerseUrl } from '../src/services/quranAudio';
+
+const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+test('every muezzin has the adhan and its parts, the same on the website and in the app', () => {
+  const seen = new Set<string>();
+  for (const { id } of MUEZZINS) {
+    for (const type of ADHAN_TYPES) {
+      const file = adhanFile({ soundOption: id, type: type.id, volume: 80 });
+      const sum = hash(`public/sounds/${file}.mp3`);
+      assert.equal(hash(`android/app/src/main/res/raw/${file}.mp3`), sum, `${file}`);
+      seen.add(sum);
+    }
+  }
+  assert.equal(seen.size, MUEZZINS.length * 3);
+  assert.ok(existsSync('android/app/src/main/res/raw/silence.mp3'));
+});
+
+test('choices of older versions keep their meaning', () => {
+  const of = (soundOption: string) => adhanChoice({ type: 'call', soundOption, volume: 50 });
+  assert.equal(of('none').soundOption, 'silent');
+  assert.equal(of('default').soundOption, 'makkah');
+  assert.equal(of('gone').soundOption, 'makkah');
+  assert.equal(adhanFile(of('madinah')), 'madinah_call');
+  assert.equal(adhanFile(of('vibration')), null);
+  assert.equal(adhanFile(adhanChoice()), 'makkah');
+});
+
+test('reciters are distinct, and an unknown one falls back to the first', () => {
+  assert.equal(new Set(RECITERS.map((r) => r.id)).size, RECITERS.length);
+  // The closed list shows the name alone.
+  assert.equal(new Set(RECITERS.map((r) => r.nameAr)).size, RECITERS.length);
+  assert.equal(new Set(RECITERS.map((r) => r.dir)).size, RECITERS.length);
+  assert.equal(everyAyahVerseUrl(2, 255, 'husary'), 'https://everyayah.com/data/Husary_128kbps/002255.mp3');
+  assert.equal(everyAyahVerseUrl(2, 255, 'gone'), everyAyahVerseUrl(2, 255));
+});

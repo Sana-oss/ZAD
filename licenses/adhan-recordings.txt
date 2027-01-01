@@ -1,0 +1,15 @@
+Adhan recordings in public/sounds and android/app/src/main/res/raw
+
+Credits as found in the tags of the original files:
+
+ahmad_alkurdi      www.islamweb.net, 2016
+yasser_aldawsari   www.islamweb.net, 2013
+makkah             www.islamweb.net
+madinah, alaqsa    uploaded by "مُسلم التونسي", collection "الأذان بعدة أصوات ندية"
+mishari_alafasy    Mishari Alafasy, "Athan", file by Lamy2005
+islam_subhi        no tags
+
+None of the files states a license. The rights remain with the muezzins and publishers.
+
+Each <id>_takbeer.mp3 (the opening takbeers) and <id>_call.mp3 ("hayya 'ala-s-salah" and
+"hayya 'ala-l-falah") is a part cut from the recording of the same name. No words were changed.

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserSettings, Dhikr, DhikrCategory } from '../types';
 import { DEFAULT_TAFSIR, DEFAULT_TRANSLATION } from '../services/content/QuranEncProvider';
 import { DAILY_ADHKAR, adhkarDay, extendStreak, loadDhikrCounts, saveDhikrCounts } from '../services/adhkarDay';
+import { RECITERS } from '../services/quranAudio';
 import { DEFAULT_METHOD, migrateStoredMethod } from '../services/prayerTimesService';
 
 interface AppContextType {
@@ -42,8 +43,9 @@ interface AppContextType {
   setAudioQueueIndex: (idx: number) => void;
   playbackSpeed: number;
   setPlaybackSpeed: (speed: number) => void;
-  reciter: 'alafasy' | 'abdulbasit' | 'husary';
-  setReciter: (reciter: 'alafasy' | 'abdulbasit' | 'husary') => void;
+  /** Id of a reciter in services/quranAudio.ts */
+  reciter: string;
+  setReciter: (reciter: string) => void;
 }
 
 /**
@@ -120,7 +122,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [audioQueue, setAudioQueue] = useState<{ id: string; text: string; title: string; category: string; audioUrl?: string; isQuran?: boolean }[] | null>(null);
   const [audioQueueIndex, setAudioQueueIndex] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
-  const [reciter, setReciter] = useState<'alafasy' | 'abdulbasit' | 'husary'>('alafasy');
 
   // Load settings from LocalStorage
   const [settings, setSettings] = useState<UserSettings>(() => {
@@ -172,6 +173,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateSettings = (newSettings: Partial<UserSettings>) => {
     setSettings((prev) => ({ ...prev, ...newSettings }));
   };
+
+  const reciter = settings.quranReciter ?? RECITERS[0].id;
+  const setReciter = (quranReciter: string) => updateSettings({ quranReciter });
 
   const toggleFavorite = (id: string) => {
     setSettings((prev) => {

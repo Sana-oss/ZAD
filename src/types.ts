@@ -202,6 +202,8 @@ export interface UserSettings {
   /** QuranEnc keys, see src/data/content-manifest.json */
   quranTranslation?: string;
   quranTafsir?: string;
+  /** Id in services/quranAudio.ts */
+  quranReciter?: string;
   quranBookmarks?: QuranBookmark[];
   adhkarStreak: {
     count: number;
