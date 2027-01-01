@@ -11,13 +11,20 @@ import { AdhkarListPage } from './components/AdhkarListPage';
 import { QuranSection } from './components/QuranSection';
 import { HadithSection } from './components/HadithSection';
 import { PremiumQuotesSection } from './components/PremiumQuotesSection';
-import { PrayerTimesCard } from './components/PrayerTimesCard';
+import { PrayerSection } from './components/PrayerSection';
 import { SettingsSection } from './components/SettingsSection';
 import { ContentSources } from './components/content/ContentSources';
 import { Footer } from './components/Footer';
 import { AudioPlayer } from './components/AudioPlayer';
 import { useAdhanScheduler } from './hooks/useAdhanScheduler';
 import { useNativePrayerNotifications } from './hooks/useNativePrayerNotifications';
+
+/** Pages that show their title in the header instead of a heading of their own. */
+const PAGE_TITLES: Partial<Record<string, Record<'ar' | 'en', string>>> = {
+  home: { ar: 'زاد', en: 'ZAD' },
+  prayer: { ar: 'مواقيت الصلاة', en: 'Prayer times' },
+  adhkar: { ar: 'الأذكار', en: 'Adhkar' },
+};
 
 const AppContent: React.FC = () => {
   const { activeTab, settings } = useApp();
@@ -47,19 +54,7 @@ const AppContent: React.FC = () => {
           </>
         );
       case 'prayer':
-        return (
-          <div className="mx-auto max-w-xl px-4 py-8" id="prayer-page-wrapper">
-            <div className="text-center mb-6" id="prayer-page-title">
-              <h1 className="arabic-text text-2xl sm:text-3xl font-black text-text-primary mb-2">مواقيت الصلاة</h1>
-              <p className="arabic-text text-xs text-text-secondary">
-                {settings.prayerLocation?.cityName
-                  ? `مواعيد دقيقة للأذان في ${settings.prayerLocation.cityName} واتجاه القبلة المشرفة`
-                  : 'مواعيد دقيقة للأذان واتجاه القبلة المشرفة'}
-              </p>
-            </div>
-            <PrayerTimesCard />
-          </div>
-        );
+        return <PrayerSection />;
       case 'settings':
         return <SettingsSection />;
       case 'sources':
@@ -73,7 +68,8 @@ const AppContent: React.FC = () => {
     <div className="min-h-screen flex flex-col justify-between pb-[calc(4rem+var(--zad-inset-bottom))] md:pb-0 transition-colors duration-200" id="app-shell">
       <div>
         <Navigation />
-        <main className="flex-grow" id="main-content">
+        <main className="relative flex-grow overflow-x-clip" id="main-content">
+          {PAGE_TITLES[activeTab] && <h1 className="sr-only">{PAGE_TITLES[activeTab]![settings.language]}</h1>}
           {renderActiveSection()}
         </main>
       </div>

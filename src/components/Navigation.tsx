@@ -19,6 +19,13 @@ export const Navigation: React.FC = () => {
 
   const isAr = settings.language === 'ar';
 
+  /** Pages without a large title of their own are named in the header. */
+  const title = {
+    home: isAr ? 'السلام عليكم' : 'As-salamu alaykum',
+    prayer: isAr ? 'مواقيت الصلاة' : 'Prayer times',
+    adhkar: isAr ? 'الأذكار' : 'Adhkar',
+  }[activeTab as string];
+
   const today = new Date();
   const locale = isAr ? 'ar' : 'en';
   const weekday = today.toLocaleDateString(locale, { weekday: 'long' });
@@ -53,9 +60,9 @@ export const Navigation: React.FC = () => {
                 <ZadMark className="h-7 w-7" />
               </div>
               <div className="arabic-text flex flex-col items-start" id="brand-text">
-                {activeTab === 'home' ? (
+                {title ? (
                   <>
-                    <span className="text-base font-bold leading-snug">{isAr ? 'السلام عليكم' : 'As-salamu alaykum'}</span>
+                    <span className="text-base font-bold leading-snug">{title}</span>
                     <span className="text-xs leading-snug text-white/75" id="hijri-date-header">
                       {weekday}{isAr ? '، ' : ', '}{hijriDate}
                     </span>

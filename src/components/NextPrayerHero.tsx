@@ -1,16 +1,20 @@
 import React from 'react';
 import { MapPin, RotateCcw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { useNextPrayer } from '../hooks/useNextPrayer';
+import { NextPrayer } from '../hooks/useNextPrayer';
 import { DEFAULT_LOCATION, convertTo12Hour } from '../services/prayerTimesService';
 import { PrayerTime } from '../types';
 
 const clock = (prayer: PrayerTime) => convertTo12Hour(prayer.time).time.replace(/^0/, '');
 
+interface Props extends NextPrayer {
+  /** Without the five prayers, for the page that lists them. */
+  compact?: boolean;
+}
+
 /** The next prayer, the time left, and the five prayers of the day. */
-export const NextPrayerHero: React.FC = () => {
+export const NextPrayerHero: React.FC<Props> = ({ moment, failed, retry, compact = false }) => {
   const { settings, setActiveTab } = useApp();
-  const { moment, failed, retry } = useNextPrayer();
   const isAr = settings.language === 'ar';
   const saved = settings.prayerLocation;
   const name = (prayer: PrayerTime) => (isAr ? prayer.nameAr : prayer.nameEn);
@@ -55,15 +59,15 @@ export const NextPrayerHero: React.FC = () => {
             </button>
           </div>
         ) : !moment ? (
-          <div className="min-h-44 animate-pulse pt-3" aria-busy="true">
+          <div className={`${compact ? 'min-h-24' : 'min-h-44'} animate-pulse pt-3`} aria-busy="true">
             <div className="h-10 w-32 rounded-xl bg-white/10" />
-            <div className="mt-14 h-14 rounded-2xl bg-white/10" />
+            {!compact && <div className="mt-14 h-14 rounded-2xl bg-white/10" />}
           </div>
         ) : (
           <>
             <div className="flex items-end justify-between gap-4">
               <div className="source-text">
-                <h1 className="text-4xl font-bold leading-normal">{name(moment.next)}</h1>
+                <h2 className="text-4xl font-bold leading-normal">{name(moment.next)}</h2>
                 <p className="text-sm text-white/80">
                   {clock(moment.next)}{' '}
                   {convertTo12Hour(moment.next.time).suffix === 'PM' ? (isAr ? 'م' : 'PM') : isAr ? 'ص' : 'AM'}
@@ -85,7 +89,7 @@ export const NextPrayerHero: React.FC = () => {
               <div className="h-full rounded-full bg-[#d9a02f]" style={{ width: `${moment.progress * 100}%` }} />
             </div>
 
-            <ul className="grid grid-cols-5 gap-1 text-center">
+            {!compact && <ul className="grid grid-cols-5 gap-1 text-center">
               {moment.prayers.map((prayer) => {
                 const isNext = prayer.id === moment.next.id;
                 return (
@@ -101,7 +105,7 @@ export const NextPrayerHero: React.FC = () => {
                   </li>
                 );
               })}
-            </ul>
+            </ul>}
           </>
         )}
       </div>

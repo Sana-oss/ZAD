@@ -11,7 +11,9 @@ import {
   prayerTimesService,
 } from '../services/prayerTimesService';
 
-interface NextPrayer {
+export interface NextPrayer {
+  /** The day's times, sunrise included. */
+  data: PrayerTimesData | null;
   /** null while loading, and when the times could not be loaded. */
   moment: PrayerMoment | null;
   failed: boolean;
@@ -60,6 +62,7 @@ export function useNextPrayer(): NextPrayer {
   }, [latitude, longitude, method, today, attempt]);
 
   return {
+    data,
     moment: data ? getPrayerMoment(data, now) : null,
     failed,
     retry: () => setAttempt((n) => n + 1),
