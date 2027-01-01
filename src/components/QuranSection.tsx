@@ -32,7 +32,7 @@ import { JUZ_INFO, TOTAL_PAGES } from '../data/juzMapping';
 const VerseMarker: React.FC<{ number: number }> = ({ number }) => {
   return (
     <span className="inline-flex items-center justify-center relative mx-2 select-none align-middle" style={{ top: '-1px' }} id={`verse-marker-${number}`}>
-      <svg className="w-6 h-6 text-amber-600/60 dark:text-amber-500/60 fill-none stroke-current" viewBox="0 0 24 24">
+      <svg className="w-6 h-6 text-amber-600/60 fill-none stroke-current" viewBox="0 0 24 24">
         {/* Rotated square */}
         <rect x="6" y="6" width="12" height="12" rx="1.5" strokeWidth="1" transform="rotate(45 12 12)" />
         {/* Standing square */}
@@ -41,7 +41,7 @@ const VerseMarker: React.FC<{ number: number }> = ({ number }) => {
         <circle cx="12" cy="12" r="4.5" strokeWidth="0.7" className="stroke-amber-600/35" />
       </svg>
       {/* Number centered */}
-      <span className="absolute inset-0 flex items-center justify-center font-sans text-[7.5px] font-bold text-amber-950 dark:text-amber-300">
+      <span className="absolute inset-0 flex items-center justify-center font-sans text-[7.5px] font-bold text-current">
         {number}
       </span>
     </span>
@@ -527,11 +527,11 @@ export const QuranSection: React.FC = () => {
       
       {/* Reading Progress Track (Fixed at top) */}
       <div 
-        className="fixed top-[var(--zad-inset-top)] left-0 w-full h-1.5 bg-primary/10 z-[100] pointer-events-none"
+        className="fixed top-[var(--zad-inset-top)] left-0 w-full h-1 z-[100] pointer-events-none"
         id="quran-reading-progress-track"
       >
         <div 
-          className="h-full bg-primary transition-all duration-150 ease-out"
+          className="h-full bg-[#d9a02f] transition-all duration-150 ease-out"
           style={{ width: `${scrollProgress}%` }}
           id="quran-reading-progress-bar"
         />
@@ -1033,7 +1033,7 @@ createPortal(<>
                           isPlaying 
                             ? 'bg-primary/10 text-primary ring-1 ring-primary/20 shadow-sm' 
                             : isSelectedForTafsir 
-                              ? 'bg-amber-500/15 text-amber-900 dark:text-amber-100 ring-1 ring-amber-500/20 shadow-sm'
+                              ? 'bg-amber-500/15 ring-1 ring-amber-500/20 shadow-sm'
                               : isHovered || isActive
                                 ? 'bg-primary/5 text-primary ring-1 ring-primary/10 shadow-sm'
                                 : 'hover:bg-primary/5 hover:text-primary'
@@ -1244,8 +1244,8 @@ createPortal(<>
         {/* Right Index & Global Search Sidebar Panel (col-span 4) */}
         <div 
           className={showSidebar
-            ? "lg:col-span-4 flex flex-col gap-4 order-1 lg:order-2 bg-surface max-lg:fixed max-lg:top-0 max-lg:right-0 max-lg:h-dvh max-lg:w-full max-lg:z-50 max-lg:p-5 max-lg:pt-[calc(1.25rem+var(--zad-inset-top))] max-lg:pb-[calc(1.25rem+var(--zad-inset-bottom))] transition-transform duration-300 translate-x-0"
-            : "lg:col-span-4 flex flex-col gap-4 order-1 lg:order-2 bg-surface max-lg:fixed max-lg:top-0 max-lg:right-0 max-lg:h-dvh max-lg:w-full max-lg:z-50 max-lg:p-5 max-lg:pt-[calc(1.25rem+var(--zad-inset-top))] max-lg:pb-[calc(1.25rem+var(--zad-inset-bottom))] transition-transform duration-300 translate-x-full lg:hidden pointer-events-none lg:pointer-events-auto"
+            ? "lg:col-span-4 flex flex-col gap-4 order-1 lg:order-2 bg-surface status-strip max-lg:fixed max-lg:top-0 max-lg:right-0 max-lg:h-dvh max-lg:w-full max-lg:z-50 max-lg:p-5 max-lg:pt-[calc(1.25rem+var(--zad-inset-top))] max-lg:pb-[calc(1.25rem+var(--zad-inset-bottom))] transition-transform duration-300 translate-x-0"
+            : "lg:col-span-4 flex flex-col gap-4 order-1 lg:order-2 bg-surface status-strip max-lg:fixed max-lg:top-0 max-lg:right-0 max-lg:h-dvh max-lg:w-full max-lg:z-50 max-lg:p-5 max-lg:pt-[calc(1.25rem+var(--zad-inset-top))] max-lg:pb-[calc(1.25rem+var(--zad-inset-bottom))] transition-transform duration-300 translate-x-full lg:hidden pointer-events-none lg:pointer-events-auto"
           } 
           id="quran-sidebar"
         >

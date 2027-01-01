@@ -88,14 +88,17 @@ public class MainActivity extends BridgeActivity {
         webView.post(() -> webView.evaluateJavascript(js, null));
     }
 
-    /** Called from the web app so status/navigation bar icons match its theme. */
+    /**
+     * Called from the web app with its theme. The header behind the status bar is
+     * green in both, so only the navigation bar icons follow the theme.
+     */
     private class SystemBarsBridge {
         @JavascriptInterface
         public void setDark(final boolean dark) {
             runOnUiThread(() -> {
                 WindowInsetsControllerCompat controller =
                     WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-                controller.setAppearanceLightStatusBars(!dark);
+                controller.setAppearanceLightStatusBars(false);
                 controller.setAppearanceLightNavigationBars(!dark);
             });
         }

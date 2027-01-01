@@ -1,18 +1,17 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { usePageTurn } from '../hooks/usePageTurn';
 import { DHIKR_LIST, CATEGORIES } from '../data/adhkar';
-import { Dhikr, DhikrCategory } from '../types';
+import { Category, Dhikr, DhikrCategory } from '../types';
 import { DhikrSource } from './content/DhikrSource';
 import { dhikrAttribution, sourceLine } from '../services/content/attribution';
 import {
-  ArrowLeft,
-  ArrowRight,
   Copy,
   Check,
   Heart,
+  LayoutGrid,
   Share2,
   RotateCcw,
-  Volume2,
   Sun,
   Moon,
   Bed,
@@ -28,8 +27,6 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
-  X,
-  ShieldCheck,
 } from 'lucide-react';
 import { arabicCountNoun } from '../utils/arabicPlural';
 
@@ -65,7 +62,6 @@ export const AdhkarListPage: React.FC = () => {
     toggleFavorite,
     isFavorite,
     activeCategory,
-    setActiveCategory,
   } = useApp();
 
   const isAr = settings.language === 'ar';
@@ -76,12 +72,9 @@ export const AdhkarListPage: React.FC = () => {
   );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [touchStart, setTouchStart] = useState<number | null>(null);
-  const [touchDelta, setTouchDelta] = useState(0);
-  const [isSwiping, setIsSwiping] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const tabsRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
 
   // Get adhkar for the selected category
   const categoryDhikr = DHIKR_LIST.filter((d) => d.category === selectedTab);
@@ -98,6 +91,11 @@ export const AdhkarListPage: React.FC = () => {
   useEffect(() => {
     setCurrentIndex(0);
   }, [selectedTab]);
+
+  // A long dhikr is left scrolled down: start the next one at its top.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [selectedTab, currentIndex]);
 
   // Scroll active tab into view
   useEffect(() => {
@@ -166,308 +164,235 @@ export const AdhkarListPage: React.FC = () => {
 
   const incrementAndCheck = useCallback(() => {
     if (!currentDhikr) return;
+    const count = dhikrCounts[currentDhikr.id] || 0;
+    // A tap on a finished dhikr moves on, it does not count again.
+    if (count >= currentDhikr.count) {
+      goToNext();
+      return;
+    }
     incrementDhikrCount(currentDhikr.id, currentDhikr.count);
+    if (count + 1 < currentDhikr.count) return;
 
-    const newCount = (dhikrCounts[currentDhikr.id] || 0) + 1;
-    if (newCount >= currentDhikr.count) {
-      // Check if all dhikr in category are completed
-      const allDone = categoryDhikr.every((item) => {
-        const count = item.id === currentDhikr.id ? newCount : (dhikrCounts[item.id] || 0);
-        return count >= item.count;
-      });
-      if (allDone) {
-        markCategoryCompleted(selectedTab);
-      }
-      // Auto-advance to next dhikr if not at the end
-      if (currentIndex < totalInCategory - 1) {
-        setTimeout(() => setCurrentIndex((prev) => prev + 1), 400);
-      }
+    const allDone = categoryDhikr.every(
+      (d) => d.id === currentDhikr.id || (dhikrCounts[d.id] || 0) >= d.count
+    );
+    if (allDone) markCategoryCompleted(selectedTab);
+    if (currentIndex < totalInCategory - 1) {
+      // Unless the reader has moved on meanwhile.
+      setTimeout(() => setCurrentIndex((index) => (index === currentIndex ? index + 1 : index)), 400);
     }
-  }, [currentDhikr, dhikrCounts, categoryDhikr, currentIndex, totalInCategory, selectedTab, incrementDhikrCount, markCategoryCompleted]);
+  }, [currentDhikr, dhikrCounts, categoryDhikr, currentIndex, totalInCategory, selectedTab, goToNext, incrementDhikrCount, markCategoryCompleted]);
 
-  // Touch handlers for swipe
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStart(e.touches[0].clientX);
-    setIsSwiping(true);
-  };
+  const { touchHandlers, cardStyle } = usePageTurn(goToNext, goToPrev, isAr);
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStart === null) return;
-    const delta = e.touches[0].clientX - touchStart;
-    setTouchDelta(delta);
-  };
-
-  const handleTouchEnd = () => {
-    if (Math.abs(touchDelta) > 50) {
-      if (touchDelta > 0 && currentIndex > 0) {
-        goToPrev();
-      } else if (touchDelta < 0 && currentIndex < totalInCategory - 1) {
-        goToNext();
-      }
-    }
-    setTouchStart(null);
-    setTouchDelta(0);
-    setIsSwiping(false);
-  };
-
-  // Keyboard navigation
+  // Count with the keyboard
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') {
-        isAr ? goToPrev() : goToNext();
-      } else if (e.key === 'ArrowRight') {
-        isAr ? goToNext() : goToPrev();
-      } else if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault();
-        incrementAndCheck();
-      }
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      // A focused button or link handles its own key.
+      if ((e.target as HTMLElement).closest('button, a, input, select')) return;
+      e.preventDefault();
+      incrementAndCheck();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToNext, goToPrev, incrementAndCheck, isAr]);
+  }, [incrementAndCheck]);
 
-  if (!currentDhikr) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 py-6 sm:py-8">
-        <div className="text-center py-12 bg-surface rounded-3xl border border-dashed border-border-custom">
-          <ShieldCheck className="mx-auto h-12 w-12 text-text-secondary/40 mb-3" />
-          <p className="arabic-text text-sm font-bold text-text-secondary">
-            {isAr ? 'لا توجد أذكار في هذا القسم' : 'No adhkar in this section'}
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (!currentDhikr) return null;
 
   const currentCount = dhikrCounts[currentDhikr.id] || 0;
   const isCompleted = currentCount >= currentDhikr.count;
   const remaining = Math.max(0, currentDhikr.count - currentCount);
   const isFav = isFavorite(currentDhikr.id);
 
+  const category = CATEGORIES.find((c) => c.id === selectedTab)!;
+  const categoryName = (c: Category) => (isAr ? c.nameAr : c.nameEn);
+  const isCategoryDone = (id: DhikrCategory) =>
+    DHIKR_LIST.every((d) => d.category !== id || (dhikrCounts[d.id] || 0) >= d.count);
+  const chooseCategory = (id: DhikrCategory) => {
+    setSelectedTab(id);
+    setShowAll(false);
+  };
+  const Previous = isAr ? ChevronRight : ChevronLeft;
+  const Next = isAr ? ChevronLeft : ChevronRight;
+  const arrow =
+    'grid h-12 w-12 place-items-center rounded-full border border-border-custom bg-surface text-text-primary transition-colors hover:border-primary/40 active-press disabled:opacity-40';
+
   return (
-    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-4 sm:py-6 min-h-[80vh] flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="text-right">
-          <h1 className="arabic-text text-xl sm:text-2xl font-black text-text-primary">
-            {isAr ? 'الأذكار النبوية' : 'Prophetic Adhkar'}
-          </h1>
-          <p className="arabic-text text-xs text-text-secondary mt-1">
-            {isAr ? `${completedCount} من ${totalInCategory} مكتمل` : `${completedCount} of ${totalInCategory} completed`}
-          </p>
-        </div>
-        <button
-          onClick={handleResetCategory}
-          className="p-2 rounded-full border border-border-custom hover:bg-surface-muted text-text-secondary hover:text-red-500 transition-all active-press"
-          title={isAr ? 'إعادة ضبط' : 'Reset'}
-        >
-          <RotateCcw className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Progress Bar */}
-      <div className="w-full h-2 bg-surface-muted rounded-full mb-4 overflow-hidden">
-        <div
-          className="h-full bg-primary rounded-full transition-all duration-500 ease-out"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
-
-      {/* Category Tabs */}
-      <div
-        ref={tabsRef}
-        className="flex gap-2 overflow-x-auto pb-3 mb-4 scrollbar-hide snap-x snap-mandatory"
-        style={{ WebkitOverflowScrolling: 'touch' }}
-      >
-        {CATEGORIES.map((cat) => {
-          const catCount = DHIKR_LIST.filter((d) => d.category === cat.id).length;
-          const catCompleted = DHIKR_LIST.filter(
-            (d) => d.category === cat.id && (dhikrCounts[d.id] || 0) >= d.count
-          ).length;
-          const isActive = selectedTab === cat.id;
-
-          return (
+    <div id="adhkar-page" dir={isAr ? 'rtl' : 'ltr'}>
+      <section className="hero-field rounded-b-[2rem] pb-14 pt-3 text-white">
+        <div className="mx-auto max-w-3xl">
+          <div className="flex gap-2 px-4 sm:px-6">
             <button
-              key={cat.id}
-              data-tab={cat.id}
-              onClick={() => setSelectedTab(cat.id)}
-              className={`flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-200 snap-center active-press ${
-                isActive
-                  ? 'bg-primary text-white shadow-md'
-                  : 'bg-surface border border-border-custom text-text-secondary hover:border-primary/25'
+              onClick={() => setShowAll((v) => !v)}
+              aria-expanded={showAll}
+              aria-label={isAr ? 'كل الأقسام' : 'All sections'}
+              className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors active-press ${
+                showAll ? 'bg-[#f6efdf] text-[#2f4f37]' : 'bg-white/10 hover:bg-white/20'
               }`}
+              id="btn-all-categories"
             >
-              {getCategoryIcon(cat.icon, "h-4 w-4")}
-              <span className="arabic-text whitespace-nowrap">
-                {isAr ? cat.nameAr : cat.nameEn}
-              </span>
-              {catCompleted === catCount && catCount > 0 && (
-                <Check className="h-3 w-3 text-emerald-400" />
-              )}
+              <LayoutGrid className="h-5 w-5" />
             </button>
-          );
-        })}
-      </div>
-
-      {/* Swipeable Card Area */}
-      <div
-        ref={cardRef}
-        className="flex-1 flex flex-col relative"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        {/* Swipe indicator + prev/next arrows */}
-        <div className="flex items-center justify-between mb-3">
-          <button
-            onClick={goToPrev}
-            aria-label={isAr ? 'الذكر السابق' : 'Previous dhikr'}
-            disabled={currentIndex === 0}
-            className={`p-2 rounded-full border transition-all active-press ${
-              currentIndex === 0
-                ? 'border-border-custom/50 text-text-secondary/30 cursor-not-allowed'
-                : 'border-border-custom text-text-primary hover:bg-surface-muted'
-            }`}
-          >
-            {isAr ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
-          </button>
-
-          <span className="arabic-text text-xs font-bold text-text-secondary bg-surface-muted px-3 py-1 rounded-full">
-            {currentIndex + 1} / {totalInCategory}
-          </span>
-
-          <button
-            onClick={goToNext}
-            aria-label={isAr ? 'الذكر التالي' : 'Next dhikr'}
-            disabled={currentIndex === totalInCategory - 1}
-            className={`p-2 rounded-full border transition-all active-press ${
-              currentIndex === totalInCategory - 1
-                ? 'border-border-custom/50 text-text-secondary/30 cursor-not-allowed'
-                : 'border-border-custom text-text-primary hover:bg-surface-muted'
-            }`}
-          >
-            {isAr ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-          </button>
-        </div>
-
-        {/* Dhikr Card */}
-        <div
-          className={`flex-1 rounded-3xl border transition-all duration-300 p-6 sm:p-8 flex flex-col gap-5 ${
-            isCompleted
-              ? 'border-emerald-500/20 bg-emerald-50/20 dark:bg-emerald-950/10 shadow-sm'
-              : 'border-border-custom bg-surface shadow-sm'
-          }`}
-          style={{
-            transform: isSwiping ? `translateX(${touchDelta * 0.3}px)` : 'none',
-            transition: isSwiping ? 'none' : 'transform 0.3s ease',
-          }}
-        >
-          {/* Dhikr Text */}
-          <div className="text-right flex-1">
-            <p className="arabic-text text-lg sm:text-xl md:text-2xl font-semibold leading-loose text-text-primary select-all">
-              {currentDhikr.text}
-            </p>
-            {currentDhikr.translation && (
-              <p className="text-sm text-text-secondary mt-3 leading-relaxed" dir="ltr">
-                {currentDhikr.translation}
-              </p>
-            )}
-            {currentDhikr.benefit && (
-              <p className="arabic-text text-xs font-semibold text-primary bg-primary/5 rounded-2xl px-4 py-2 mt-4 inline-block leading-relaxed">
-                {currentDhikr.benefit}
-              </p>
-            )}
+            <div ref={tabsRef} className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  data-tab={cat.id}
+                  onClick={() => chooseCategory(cat.id)}
+                  aria-pressed={selectedTab === cat.id}
+                  className={`source-text flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold transition-colors active-press ${
+                    selectedTab === cat.id ? 'bg-[#f6efdf] text-[#2f4f37]' : 'bg-white/10 hover:bg-white/20'
+                  }`}
+                >
+                  {getCategoryIcon(cat.icon, 'h-4 w-4')}
+                  {categoryName(cat)}
+                  {isCategoryDone(cat.id) && <Check className="h-3.5 w-3.5" aria-label={isAr ? 'اكتملت' : 'Completed'} />}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Reference */}
-          <DhikrSource key={currentDhikr.id} dhikr={currentDhikr} />
+          {showAll ? (
+            <div className="grid grid-cols-3 gap-2 px-4 pt-4 sm:grid-cols-4 sm:px-6" id="all-categories">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => chooseCategory(cat.id)}
+                  className={`source-text relative flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl p-2 text-center text-xs font-semibold leading-snug transition-colors active-press ${
+                    selectedTab === cat.id ? 'bg-[#f6efdf] text-[#2f4f37]' : 'bg-white/10 hover:bg-white/20'
+                  }`}
+                >
+                  {getCategoryIcon(cat.icon, 'h-5 w-5')}
+                  {categoryName(cat)}
+                  {isCategoryDone(cat.id) && (
+                    <Check className="absolute end-2 top-2 h-3.5 w-3.5" aria-label={isAr ? 'اكتملت' : 'Completed'} />
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="px-5 pt-4 sm:px-6">
+              <div className="flex items-center justify-between gap-4">
+                <div className="source-text">
+                  <h2 className="text-2xl font-bold">{categoryName(category)}</h2>
+                  <p className="text-xs text-white/80" id="adhkar-progress">
+                    {completedCount === totalInCategory
+                      ? isAr ? 'اكتملت، تقبّل الله' : 'Completed, may Allah accept it'
+                      : isAr ? `${completedCount} من ${totalInCategory} مكتمل` : `${completedCount} of ${totalInCategory} completed`}
+                  </p>
+                </div>
+                {categoryDhikr.some((d) => dhikrCounts[d.id]) && (
+                  <button
+                    onClick={handleResetCategory}
+                    className="rounded-full p-2.5 text-white/80 transition-colors hover:bg-white/10 active-press"
+                    aria-label={isAr ? 'إعادة ضبط العدادات' : 'Reset the counts'}
+                  >
+                    <RotateCcw className="h-5 w-5" />
+                  </button>
+                )}
+              </div>
+              <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/15">
+                <div className="h-full rounded-full bg-[#d9a02f] transition-all duration-500" style={{ width: `${progressPercent}%` }} />
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
-          {/* Counter & Actions */}
-          <div className="flex items-center justify-between border-t border-border-custom/50 pt-5">
-            {/* Left: Actions */}
-            <div className="flex items-center gap-1">
+      {!showAll && (
+        <>
+          <div
+            className="relative mx-auto -mt-8 max-w-3xl px-4 sm:px-6"
+            {...touchHandlers}
+          >
+            <article
+              className="rounded-3xl border border-border-custom bg-surface p-5 sm:p-8"
+              style={cardStyle}
+              id="dhikr-card"
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-xs font-bold text-text-secondary" dir="ltr">
+                  {currentIndex + 1} / {totalInCategory}
+                </span>
+                <div className="-me-2 flex">
+                  <button onClick={() => handleCopy(currentDhikr)} className="rounded-full p-2.5 text-text-secondary transition-colors hover:bg-surface-muted hover:text-primary active-press" aria-label={isAr ? 'نسخ' : 'Copy'}>
+                    {copiedId === currentDhikr.id ? <Check className="h-5 w-5 text-primary" /> : <Copy className="h-5 w-5" />}
+                  </button>
+                  <button
+                    onClick={() => toggleFavorite(currentDhikr.id)}
+                    className="rounded-full p-2.5 text-text-secondary transition-colors hover:bg-surface-muted hover:text-primary active-press"
+                    aria-label={isAr ? 'المفضلة' : 'Favorite'}
+                    aria-pressed={isFav}
+                  >
+                    <Heart className={`h-5 w-5 ${isFav ? 'fill-red-500 text-red-500' : ''}`} />
+                  </button>
+                  <button onClick={() => handleShare(currentDhikr)} className="rounded-full p-2.5 text-text-secondary transition-colors hover:bg-surface-muted hover:text-primary active-press" aria-label={isAr ? 'مشاركة' : 'Share'}>
+                    <Share2 className="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
+
+              <p className="arabic-text select-text text-xl font-semibold leading-loose text-text-primary sm:text-2xl sm:leading-loose" lang="ar">
+                {currentDhikr.text}
+              </p>
+              {!isAr && currentDhikr.translation && (
+                <p className="mt-3 text-sm leading-relaxed text-text-secondary" dir="ltr" lang="en">
+                  {currentDhikr.translation}
+                </p>
+              )}
+              {currentDhikr.benefit && (
+                <p className="arabic-text mt-4 rounded-2xl bg-surface-muted px-4 py-2 text-sm text-text-primary">{currentDhikr.benefit}</p>
+              )}
+              <div className="mt-5 border-t border-border-custom/70 pt-4">
+                <DhikrSource key={currentDhikr.id} dhikr={currentDhikr} />
+              </div>
+            </article>
+          </div>
+
+          {/* The counter stays under the thumb, however long the dhikr is. */}
+          <div className="pointer-events-none sticky bottom-[calc(4rem+var(--zad-inset-bottom))] z-20 bg-gradient-to-t from-[var(--background)] from-60% to-transparent pb-3 pt-8 md:bottom-0">
+            <div className="pointer-events-auto mx-auto flex max-w-sm items-center justify-between px-8">
+              <button onClick={goToPrev} disabled={currentIndex === 0} className={arrow} aria-label={isAr ? 'الذكر السابق' : 'Previous dhikr'}>
+                <Previous className="h-5 w-5" />
+              </button>
               <button
-                onClick={() => handleCopy(currentDhikr)}
-                className="p-2.5 rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-muted transition-all active-press"
-                title={isAr ? 'نسخ' : 'Copy'}
+                onClick={incrementAndCheck}
+                aria-label={
+                  isCompleted
+                    ? (isAr ? 'اكتمل الذكر' : 'Dhikr completed')
+                    : (isAr
+                        ? `عدّ الذكر، المتبقي ${remaining} ${arabicCountNoun(remaining, 'مرة', 'مرات')}`
+                        : `Count dhikr, ${remaining} remaining`)
+                }
+                className={`source-text grid h-20 w-20 place-content-center rounded-full text-center shadow-lg transition-transform active:scale-95 ${
+                  isCompleted ? 'border-2 border-primary bg-surface text-primary' : 'bg-primary text-white'
+                }`}
+                id="btn-count"
               >
-                {copiedId === currentDhikr.id ? (
-                  <Check className="h-4 w-4 text-emerald-500" />
+                {isCompleted ? (
+                  <Check className="h-8 w-8" />
                 ) : (
-                  <Copy className="h-4 w-4" />
+                  <>
+                    <span className="text-3xl font-bold leading-none">{remaining}</span>
+                    <span className="text-[11px] leading-tight">
+                      {isAr ? arabicCountNoun(remaining, 'مرة', 'مرات') : remaining === 1 ? 'time' : 'times'}
+                    </span>
+                  </>
                 )}
               </button>
               <button
-                onClick={() => toggleFavorite(currentDhikr.id)}
-                className="p-2.5 rounded-full text-text-secondary hover:text-red-500 hover:bg-surface-muted transition-all active-press"
-                title={isAr ? 'المفضلة' : 'Favorite'}
+                onClick={goToNext}
+                disabled={currentIndex === totalInCategory - 1}
+                className={arrow}
+                aria-label={isAr ? 'الذكر التالي' : 'Next dhikr'}
               >
-                <Heart className={`h-4 w-4 ${isFav ? 'fill-red-500 text-red-500' : ''}`} />
-              </button>
-              <button
-                onClick={() => handleShare(currentDhikr)}
-                className="p-2.5 rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-muted transition-all active-press"
-                title={isAr ? 'مشاركة' : 'Share'}
-              >
-                <Share2 className="h-4 w-4" />
+                <Next className="h-5 w-5" />
               </button>
             </div>
-
-            {/* Right: Big Counter Button */}
-            <button
-              onClick={incrementAndCheck}
-              aria-label={
-                isCompleted
-                  ? (isAr ? 'اكتمل الذكر' : 'Dhikr completed')
-                  : (isAr
-                      ? `عدّ الذكر، المتبقي ${remaining} ${arabicCountNoun(remaining, 'مرة', 'مرات')}`
-                      : `Count dhikr, ${remaining} remaining`)
-              }
-              className={`relative flex flex-col items-center justify-center h-20 w-20 rounded-full border-2 transition-all duration-200 cursor-pointer active-press ${
-                isCompleted
-                  ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600'
-                  : 'border-primary/30 bg-primary/5 text-primary hover:border-primary hover:bg-primary/10 active:scale-95'
-              }`}
-            >
-              {isCompleted ? (
-                <Check className="h-7 w-7" />
-              ) : (
-                <>
-                  <span className="text-2xl font-sans font-extrabold tracking-tight leading-none">
-                    {remaining}
-                  </span>
-                  <span className="arabic-text text-[10px] font-medium text-primary/70 mt-0.5">
-                    {isAr ? arabicCountNoun(remaining, 'مرة', 'مرات') : (remaining === 1 ? 'time' : 'times')}
-                  </span>
-                </>
-              )}
-            </button>
           </div>
-        </div>
-
-        {/* Progress dots */}
-        <div className="flex items-center justify-center gap-1.5 mt-4">
-          {categoryDhikr.map((d, idx) => {
-            const dCount = dhikrCounts[d.id] || 0;
-            const dDone = dCount >= d.count;
-            return (
-              <button
-                key={d.id}
-                onClick={() => setCurrentIndex(idx)}
-                className={`transition-all duration-300 rounded-full active-press ${
-                  idx === currentIndex
-                    ? 'w-6 h-2 bg-primary'
-                    : dDone
-                    ? 'w-2 h-2 bg-emerald-400'
-                    : 'w-2 h-2 bg-border-custom hover:bg-text-secondary/50'
-                }`}
-                aria-label={isAr ? `الانتقال إلى الذكر ${idx + 1}` : `Go to dhikr ${idx + 1}`}
-                aria-current={idx === currentIndex ? 'true' : undefined}
-              />
-            );
-          })}
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 };

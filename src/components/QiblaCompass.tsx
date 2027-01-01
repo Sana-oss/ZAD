@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
-import { Compass, MapPin, Smartphone } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 import {
   calculateQibla,
   requestOrientationPermission,
@@ -26,13 +26,15 @@ export const QiblaCompass: React.FC<Props> = ({ location }) => {
 
   const [heading, setHeading] = useState(0);
   const [permission, setPermission] = useState<OrientationPermission>('unavailable');
+  /** Whether the phone's compass has reported a heading. */
+  const [live, setLive] = useState(false);
   const [needsGrant, setNeedsGrant] = useState(false);
   const animRef = useRef<number | null>(null);
   const targetRef = useRef(0);
   const currentRef = useRef(0);
   const lastUpdate = useRef(0);
 
-  const { bearing, formatted } = calculateQibla(location.latitude, location.longitude);
+  const { bearing, distance } = calculateQibla(location.latitude, location.longitude);
 
   const animate = useCallback(() => {
     let target = targetRef.current;
@@ -48,9 +50,8 @@ export const QiblaCompass: React.FC<Props> = ({ location }) => {
 
     setHeading(Math.round(current * 10) / 10);
 
-    if (Math.abs(diff) > 0.1) {
-      animRef.current = requestAnimationFrame(animate);
-    }
+    // Cleared once settled, so the next reading starts it again.
+    animRef.current = Math.abs(diff) > 0.1 ? requestAnimationFrame(animate) : null;
   }, []);
 
   useEffect(() => {
@@ -71,6 +72,7 @@ export const QiblaCompass: React.FC<Props> = ({ location }) => {
 
       if (h !== null) {
         targetRef.current = h;
+        setLive(true);
         if (!animRef.current) {
           animRef.current = requestAnimationFrame(animate);
         }
@@ -99,112 +101,98 @@ export const QiblaCompass: React.FC<Props> = ({ location }) => {
     }
   }, []);
 
-  const needleRotation = ((bearing - heading + 360) % 360);
-  const hasRealSensor = permission === 'unavailable' || permission === 'granted';
+  const offset = ((bearing - heading + 540) % 360) - 180;
+  const facing = live && Math.abs(offset) <= 5;
+  const cardinals = isArabic ? ['شمال', 'شرق', 'جنوب', 'غرب'] : ['N', 'E', 'S', 'W'];
 
   return (
-    <div
+    <section
       id="qibla-calculation-panel"
-      className="rounded-2xl bg-surface shadow-sm border border-border-custom overflow-hidden"
+      className="scroll-mt-[calc(5rem+var(--zad-inset-top))] rounded-3xl border border-border-custom bg-surface p-5"
+      dir={isArabic ? 'rtl' : 'ltr'}
+      aria-labelledby="qibla-title"
     >
-      <div className="px-4 py-3 border-b border-border-custom">
-        <span className="font-semibold text-text-primary">
-          {isArabic ? 'اتجاه القبلة' : 'Qibla Direction'}
-        </span>
-      </div>
+      <h2 className="source-text font-bold text-text-primary" id="qibla-title">
+        {isArabic ? 'اتجاه القبلة' : 'Qibla direction'}
+      </h2>
 
-      <div className="p-4 flex flex-col items-center gap-4">
-        {needsGrant && (
-          <button
-            id="btn-request-compass-permission"
-            onClick={requestAccess}
-            className="w-full rounded-xl bg-primary/15 border border-primary/30 px-4 py-3 flex items-center justify-center gap-2 text-sm font-semibold text-primary hover:bg-primary/25 transition-colors"
-          >
-            <Smartphone className="w-4 h-4" />
-            {isArabic ? 'تفعيل البوصلة' : 'Enable Compass'}
-          </button>
-        )}
-
-        {/* Compass dial */}
-        <div id="compass-box" className="relative w-40 h-40">
-          <svg viewBox="0 0 100 100" className="w-full h-full" style={{ transform: `rotate(${-heading}deg)` }}>
-            <circle cx="50" cy="50" r="48" className="fill-surface-muted" stroke="currentColor" strokeWidth="0.5" />
-
-            {/* Cardinal labels */}
-            <text x="50" y="9" textAnchor="middle" className="fill-text-primary text-[7px] font-bold">N</text>
-            <text x="95" y="52" textAnchor="middle" className="fill-text-secondary text-[6px] font-semibold">E</text>
-            <text x="50" y="97" textAnchor="middle" className="fill-text-secondary text-[6px] font-semibold">S</text>
-            <text x="5" y="52" textAnchor="middle" className="fill-text-secondary text-[6px] font-semibold">W</text>
-
-            {/* Tick marks */}
-            {Array.from({ length: 36 }, (_, i) => {
-              const angle = i * 10;
-              const r1 = 43;
-              const r2 = angle % 30 === 0 ? 39 : 41;
-              const rad = (angle * Math.PI) / 180;
-              return (
-                <line
-                  key={i}
-                  x1={50 + r1 * Math.sin(rad)}
-                  y1={50 - r1 * Math.cos(rad)}
-                  x2={50 + r2 * Math.sin(rad)}
-                  y2={50 - r2 * Math.cos(rad)}
-                  stroke="currentColor"
-                  strokeWidth={angle % 30 === 0 ? 1.2 : 0.5}
-                  className="text-text-secondary/40"
-                />
-              );
-            })}
-
-            {/* Qibla indicator arrow */}
-            <g transform={`rotate(${bearing} 50 50)`}>
-              <line x1="50" y1="8" x2="50" y2="50" stroke="currentColor" strokeWidth="4" className="text-primary" />
-              <line x1="50" y1="50" x2="50" y2="92" stroke="currentColor" strokeWidth="2" className="text-text-secondary" />
-            </g>
-          </svg>
-
-          {/* Center dot */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="w-3 h-3 rounded-full bg-primary shadow-lg shadow-primary/40" />
-          </div>
-
-          {/* Needle overlay (only when sensor active) */}
-          {hasRealSensor && (
-            <div
-              className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform"
-              style={{ transform: `rotate(${needleRotation}deg)` }}
+      {/* The dial turns with the phone; the arrow stays on the Qibla. */}
+      <svg
+        viewBox="-60 -60 120 120"
+        className="mx-auto my-3 block w-full max-w-64"
+        role="img"
+        aria-label={isArabic ? `القبلة على ${bearing} درجة من الشمال` : `The Qibla is at ${bearing} degrees from north`}
+        id="compass-box"
+      >
+        <g transform={`rotate(${-heading})`}>
+          <circle r="52" className={`fill-surface-muted ${facing ? 'stroke-primary' : 'stroke-border-custom'}`} strokeWidth={facing ? 2 : 1} />
+          {Array.from({ length: 36 }, (_, i) => (
+            <line
+              key={i}
+              y1="-49"
+              y2={i % 9 === 0 ? -44 : -46.5}
+              transform={`rotate(${i * 10})`}
+              className="stroke-text-secondary"
+              strokeWidth={i % 9 === 0 ? 1 : 0.4}
+            />
+          ))}
+          {cardinals.map((label, i) => (
+            <text
+              key={label}
+              dominantBaseline="central"
+              // Around the dial, but always upright.
+              transform={`rotate(${i * 90}) translate(0 -36) rotate(${heading - i * 90})`}
+              textAnchor="middle"
+              className={`source-text text-[7px] font-bold ${i === 0 ? 'fill-accent-gold' : 'fill-text-secondary'}`}
             >
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[5px] border-r-[5px] border-b-[8px] border-transparent border-b-accent-gold drop-shadow" />
-            </div>
-          )}
-        </div>
+              {label}
+            </text>
+          ))}
+          <g transform={`rotate(${bearing})`}>
+            <path d="M0-28L6 4L0 0L-6 4Z" className="fill-primary" />
+            <g transform="translate(0 -52)">
+              <rect x="-6" y="-6" width="12" height="12" rx="1.5" fill="#1f2a22" stroke="#f6efdf" strokeWidth="1" />
+              <path d="M-6-2H6" stroke="#d9a02f" strokeWidth="1.8" />
+            </g>
+          </g>
+        </g>
+      </svg>
 
-        {/* Info grid */}
-        <div id="info-qibla-grid" className="grid grid-cols-2 gap-2 w-full max-w-xs">
-          <div className="rounded-xl bg-surface-muted px-3 py-2 text-center">
-            <p className="text-xs text-text-secondary">{isArabic ? 'اتجاه القبلة' : 'Bearing'}</p>
-            <p className="text-lg font-bold text-text-primary" dir="ltr">
-              {bearing}°
-            </p>
-          </div>
-          <div className="rounded-xl bg-surface-muted px-3 py-2 text-center">
-            <p className="text-xs text-text-secondary">{isArabic ? 'الموقع' : 'Location'}</p>
-            <p className="text-lg font-bold text-text-primary truncate" dir="ltr">
-              {location.latitude.toFixed(2)}, {location.longitude.toFixed(2)}
-            </p>
-          </div>
-        </div>
+      <p className="source-text min-h-6 text-center text-sm text-text-secondary" aria-live="polite">
+        {facing ? (
+          <span className="font-bold text-primary dark:text-text-primary">{isArabic ? 'أنت باتجاه القبلة' : 'You are facing the Qibla'}</span>
+        ) : live ? (
+          isArabic ? 'أدر هاتفك حتى يشير السهم إلى الأعلى' : 'Turn your phone until the arrow points up'
+        ) : needsGrant ? null : isArabic ? (
+          'استقبل الشمال ثم اتبع السهم'
+        ) : (
+          'Face north, then follow the arrow'
+        )}
+      </p>
 
-        <div className="w-full max-w-xs rounded-xl bg-surface-muted px-3 py-2 text-center">
-          <p className="text-xs text-text-secondary flex items-center justify-center gap-1">
-            <MapPin className="w-3 h-3" />
-            {isArabic ? 'المسافة إلى الكعبة' : 'Distance to Kaaba'}
-          </p>
-          <p className="text-lg font-bold text-text-primary" dir="ltr">
-            {formatted}
-          </p>
+      {needsGrant && (
+        <button
+          id="btn-request-compass-permission"
+          onClick={requestAccess}
+          className="source-text mx-auto flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white active-press"
+        >
+          <Smartphone className="h-4 w-4" />
+          {isArabic ? 'تفعيل البوصلة' : 'Enable the compass'}
+        </button>
+      )}
+
+      <dl className="mt-4 grid grid-cols-2 divide-x divide-border-custom border-t border-border-custom/70 pt-4" id="info-qibla-grid">
+        <div className="source-text text-center">
+          <dt className="text-xs text-text-secondary">{isArabic ? 'من الشمال' : 'From north'}</dt>
+          <dd className="text-lg font-bold text-text-primary">{bearing}°</dd>
         </div>
-      </div>
-    </div>
+        <div className="source-text text-center">
+          <dt className="text-xs text-text-secondary">{isArabic ? 'المسافة إلى الكعبة' : 'Distance to the Kaaba'}</dt>
+          <dd className="text-lg font-bold text-text-primary">
+            {distance.toLocaleString('en-US')} {isArabic ? 'كم' : 'km'}
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 };

@@ -4,8 +4,8 @@ const R = 6371;
 
 export interface CompassBearing {
   bearing: number;
+  /** Kilometres. */
   distance: number;
-  formatted: string;
 }
 
 export function calculateQibla(lat: number, lng: number): CompassBearing {
@@ -29,16 +29,7 @@ export function calculateQibla(lat: number, lng: number): CompassBearing {
   return {
     bearing: Math.round(normalized * 10) / 10,
     distance: Math.round(distance),
-    formatted: formatDistance(Math.round(distance)),
   };
-}
-
-function formatDistance(d: number): string {
-  if (d >= 1000) {
-    const km = (d / 1000).toFixed(1).replace(/\.0$/, '');
-    return `${km} كم`;
-  }
-  return `${d.toLocaleString('ar-SA')} كم`;
 }
 
 export type OrientationPermission = 'granted' | 'denied' | 'unavailable';

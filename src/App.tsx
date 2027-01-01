@@ -10,11 +10,12 @@ import { HomeSection } from './components/HomeSection';
 import { AdhkarListPage } from './components/AdhkarListPage';
 import { QuranSection } from './components/QuranSection';
 import { HadithSection } from './components/HadithSection';
-import { PrayerTimesCard } from './components/PrayerTimesCard';
+import { PrayerSection } from './components/PrayerSection';
 import { SettingsSection } from './components/SettingsSection';
 import { ContentSources } from './components/content/ContentSources';
 import { Footer } from './components/Footer';
 import { AudioPlayer } from './components/AudioPlayer';
+import { PAGE_TITLES } from './data/pageTitles';
 import { useAdhanScheduler } from './hooks/useAdhanScheduler';
 import { useNativePrayerNotifications } from './hooks/useNativePrayerNotifications';
 
@@ -41,19 +42,7 @@ const AppContent: React.FC = () => {
       case 'hadith':
         return <HadithSection />;
       case 'prayer':
-        return (
-          <div className="mx-auto max-w-xl px-4 py-8" id="prayer-page-wrapper">
-            <div className="text-center mb-6" id="prayer-page-title">
-              <h1 className="arabic-text text-2xl sm:text-3xl font-black text-text-primary mb-2">مواقيت الصلاة</h1>
-              <p className="arabic-text text-xs text-text-secondary">
-                {settings.prayerLocation?.cityName
-                  ? `مواعيد دقيقة للأذان في ${settings.prayerLocation.cityName} واتجاه القبلة المشرفة`
-                  : 'مواعيد دقيقة للأذان واتجاه القبلة المشرفة'}
-              </p>
-            </div>
-            <PrayerTimesCard />
-          </div>
-        );
+        return <PrayerSection />;
       case 'settings':
         return <SettingsSection />;
       case 'sources':
@@ -67,7 +56,8 @@ const AppContent: React.FC = () => {
     <div className="min-h-screen flex flex-col justify-between pb-[calc(4rem+var(--zad-inset-bottom))] md:pb-0 transition-colors duration-200" id="app-shell">
       <div>
         <Navigation />
-        <main className="flex-grow" id="main-content">
+        <main className="relative flex-grow overflow-x-clip" id="main-content">
+          <h1 className="sr-only">{PAGE_TITLES[activeTab][settings.language]}</h1>
           {renderActiveSection()}
         </main>
       </div>

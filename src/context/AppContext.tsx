@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserSettings, Dhikr, DhikrCategory } from '../types';
 import { DEFAULT_TAFSIR, DEFAULT_TRANSLATION } from '../services/content/QuranEncProvider';
+import { DAILY_ADHKAR, adhkarDay, extendStreak, loadDhikrCounts, saveDhikrCounts } from '../services/adhkarDay';
 import { DEFAULT_METHOD, migrateStoredMethod } from '../services/prayerTimesService';
 
 interface AppContextType {
@@ -102,7 +103,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [quranSearchQuery, setQuranSearchQuery] = useState('');
   const [quranContinueTarget, setQuranContinueTarget] = useState<{ surahNumber: number; verseNumber: number } | null>(null);
   const [adhkarSearchQuery, setAdhkarSearchQuery] = useState('');
-  const [dhikrCounts, setDhikrCounts] = useState<Record<string, number>>({});
+  const [day, setDay] = useState(() => adhkarDay());
+  const [dhikrCounts, setDhikrCounts] = useState<Record<string, number>>(() => loadDhikrCounts(day));
   const [playingAudio, setPlayingAudio] = useState<{ id: string; text: string; title: string; category: string; audioUrl?: string; isQuran?: boolean } | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioQueue, setAudioQueue] = useState<{ id: string; text: string; title: string; category: string; audioUrl?: string; isQuran?: boolean }[] | null>(null);
@@ -145,6 +147,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     // Android shell: keep status/navigation bar icon colours readable.
     window.ZadSystemBars?.setDark(settings.theme === 'dark');
+
+    // Every size in the app is relative to this one. The Mushaf has its own.
+    root.style.fontSize = { small: '93.75%', medium: '', large: '112.5%' }[settings.fontSize] ?? '';
 
     // Apply font-family
     if (settings.fontFamily === 'tajawal') {
@@ -210,50 +215,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  // Daily reset: clear adhkarCompletedToday when a new day starts
+  // The day can turn while the app is open, or asleep in the background.
   useEffect(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const lastDate = settings.adhkarStreak.lastCompletedDate;
-    if (lastDate !== today) {
-      updateSettings({ adhkarCompletedToday: {} });
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const check = () => setDay(adhkarDay());
+    const timer = setInterval(check, 60000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
 
-  // Update streak when all required categories are completed today
   useEffect(() => {
-    const requiredCategories = ['morning', 'evening', 'sleep', 'prayer_after'];
-    const allDone = requiredCategories.every(
-      (cat) => settings.adhkarCompletedToday[cat] === true
-    );
+    if (settings.adhkarDay === day) return;
+    setDhikrCounts(loadDhikrCounts(day));
+    updateSettings({ adhkarCompletedToday: {}, adhkarDay: day });
+  }, [day, settings.adhkarDay]);
 
-    if (!allDone) return;
+  useEffect(() => {
+    if (settings.adhkarDay === day) saveDhikrCounts(day, dhikrCounts);
+  }, [dhikrCounts]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const today = new Date().toISOString().split('T')[0];
-    const lastDate = settings.adhkarStreak.lastCompletedDate;
-
-    if (lastDate === today) return; // already updated today
-
-    const lastDateObj = new Date(lastDate || '2000-01-01');
-    const todayObj = new Date(today);
-    const daysDiff = Math.floor(
-      (todayObj.getTime() - lastDateObj.getTime()) / (1000 * 60 * 60 * 24)
-    );
-
-    let newStreak: number;
-    if (daysDiff === 1) {
-      newStreak = settings.adhkarStreak.count + 1;
-    } else if (daysDiff > 1) {
-      newStreak = 1;
-    } else {
-      return; // same day, already handled
-    }
-
-    updateSettings({
-      adhkarStreak: {
-        count: newStreak,
-        lastCompletedDate: today,
-      },
-    });
+  // Extend the streak once all the daily adhkar are done.
+  useEffect(() => {
+    if (settings.adhkarDay !== day || !DAILY_ADHKAR.every((id) => settings.adhkarCompletedToday[id])) return;
+    const adhkarStreak = extendStreak(settings.adhkarStreak, day);
+    if (adhkarStreak !== settings.adhkarStreak) updateSettings({ adhkarStreak });
   }, [settings.adhkarCompletedToday]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

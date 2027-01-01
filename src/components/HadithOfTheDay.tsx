@@ -3,7 +3,7 @@ import { hadithService } from '../services/HadithService';
 import { hadithShareText } from '../services/content/attribution';
 import { Hadith } from '../types';
 import { useApp } from '../context/AppContext';
-import { ArrowLeft, ArrowRight, Heart, Share2, Sparkles } from 'lucide-react';
+import { Heart, Library, Share2 } from 'lucide-react';
 import { HadithView } from './content/HadithView';
 
 export const HadithOfTheDay: React.FC = () => {
@@ -40,52 +40,21 @@ export const HadithOfTheDay: React.FC = () => {
   };
 
   return (
-    <div
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary/15 via-surface to-background border border-primary/20 p-6 sm:p-8 shadow-sm hover:shadow-md transition-shadow"
-      id="hadith-of-the-day"
-    >
-      {/* Decorative background element */}
-      <div className="absolute top-0 right-0 -mt-4 -mr-4 w-32 h-32 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+    <div id="hadith-of-the-day">
+      <HadithView hadith={hadith} />
 
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6 relative z-10">
-        <div className="flex items-center gap-2 text-primary font-bold">
-          <Sparkles className="w-5 h-5 animate-pulse" />
-          <span className="text-sm tracking-wide">
-            {isAr ? 'حديث اليوم' : 'Hadith of the Day'}
-          </span>
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleShare}
-            className="p-2 text-primary/70 hover:text-primary hover:bg-primary/10 rounded-full transition-all active:scale-90"
-            title={isAr ? 'مشاركة' : 'Share'}
-          >
-            <Share2 className="w-5 h-5" />
-          </button>
-          <button
-            onClick={() => toggleFavoriteHadith(hadith.id)}
-            className={`p-2 rounded-full transition-all duration-300 active:scale-90 ${isFav ? 'text-red-500 bg-red-500/10' : 'text-primary/70 hover:text-red-500 hover:bg-red-500/10'}`}
-            title={isAr ? 'المفضلة' : 'Favorite'}
-          >
-            <Heart className={`w-5 h-5 ${isFav ? 'fill-current transform scale-110' : ''} transition-transform`} />
-          </button>
-        </div>
-      </div>
-
-      <div className="relative z-10">
-        <HadithView hadith={hadith} />
-      </div>
-
-      <div className="mt-6 flex justify-end border-t border-primary/10 pt-4 relative z-10">
-        <button
-          onClick={() => setActiveTab('hadith')}
-          className="arabic-text flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
-        >
-          {isAr ? 'تصفح كل الأحاديث' : 'View all Hadiths'}
-          {isAr ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+      <div className="mt-4 flex flex-wrap justify-center gap-x-2 border-t border-border-custom/70 pt-3">
+        <button onClick={handleShare} className="source-text flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-primary">
+          <Share2 className="h-4 w-4" />
+          {isAr ? 'مشاركة' : 'Share'}
+        </button>
+        <button onClick={() => toggleFavoriteHadith(hadith.id)} aria-pressed={isFav} className="source-text flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-primary">
+          <Heart className={`h-4 w-4 ${isFav ? 'fill-current text-red-500' : ''}`} />
+          {isAr ? 'المفضلة' : 'Favorite'}
+        </button>
+        <button onClick={() => setActiveTab('hadith')} className="source-text flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-primary">
+          <Library className="h-4 w-4" />
+          {isAr ? 'كل الأحاديث' : 'All hadiths'}
         </button>
       </div>
     </div>

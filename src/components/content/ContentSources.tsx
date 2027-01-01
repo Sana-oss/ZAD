@@ -18,7 +18,7 @@ const SourceLink: React.FC<{ href: string; children: React.ReactNode }> = ({ hre
 );
 
 const Card: React.FC<{ title: string; href: string; children: React.ReactNode }> = ({ title, href, children }) => (
-  <section className="source-text rounded-3xl border border-border-custom bg-surface p-6 text-sm leading-loose text-text-secondary shadow-sm">
+  <section className="source-text relative rounded-3xl border border-border-custom bg-surface p-5 text-sm leading-loose text-text-secondary">
     <h2 className="mb-2 text-lg"><SourceLink href={href}><bdi>{title}</bdi></SourceLink></h2>
     {children}
   </section>
@@ -34,22 +34,15 @@ export const ContentSources: React.FC = () => {
   const texts = [...quranEncProvider.list('translation'), ...quranEncProvider.list('tafsir')];
 
   return (
-    <div
-      className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-6 text-start sm:px-6 sm:py-8"
-      dir={isAr ? 'rtl' : 'ltr'}
-      id="content-sources"
-    >
-      <div>
-        <h1 className="source-text mb-2 text-2xl font-black text-text-primary sm:text-3xl">
-          {isAr ? 'مصادر المحتوى' : 'Content sources'}
-        </h1>
-        <p className="source-text text-sm leading-loose text-text-secondary">
+    <div className="text-start" dir={isAr ? 'rtl' : 'ltr'} id="content-sources">
+      <div className="hero-field rounded-b-[2rem] pb-14 pt-3 text-white">
+        <p className="source-text mx-auto max-w-2xl px-5 text-sm leading-loose text-white/90 sm:px-6">
           {isAr
             ? 'تُعرض النصوص كما نشرها أصحابها دون أي تعديل، وهي مجانية لجميع المستخدمين. هذه المصادر لم تُنتج تطبيق زاد ولم تراجعه.'
             : 'The texts are shown exactly as published, and are free for every user. These sources did not produce or review the ZAD app.'}
         </p>
       </div>
-
+      <div className="mx-auto -mt-8 flex max-w-2xl flex-col gap-3.5 px-4 sm:gap-5 sm:px-6">
       <Card title="QuranEnc.com" href={`https://quranenc.com/${ui}/home`}>
         <p>{isAr ? 'ترجمات معاني القرآن الكريم والتفاسير:' : 'Translations of the meanings of the Quran, and tafsirs:'}</p>
         <ul className="mt-2 flex flex-col gap-3">
@@ -96,6 +89,7 @@ export const ContentSources: React.FC = () => {
             : 'The Uthmani Arabic text of the Quran, and its pages and juz.'}
         </p>
       </Card>
+      </div>
     </div>
   );
 };

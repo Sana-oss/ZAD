@@ -195,6 +195,8 @@ export interface UserSettings {
     count: number;
     lastCompletedDate: string; // YYYY-MM-DD
   };
+  /** Day that adhkarCompletedToday is about, see services/adhkarDay.ts */
+  adhkarDay?: string;
   adhkarCompletedToday: {
     [key: string]: boolean | undefined;
   };
