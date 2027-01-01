@@ -8,7 +8,7 @@ import {
   RAMADAN_HADITHS,
   SAMPLE_REMINDERS,
 } from '../src/services/reminders';
-import { dayNumber, ramadanDay } from '../src/services/hijri';
+import { dayNumber, eidDay, ramadanDay } from '../src/services/hijri';
 import type { PrayerTimesData } from '../src/services/prayerTimesService';
 
 const TIMES = { fajr: '05:30', sunrise: '07:00', dhuhr: '12:30', asr: '15:40', maghrib: '18:10', isha: '19:30' };
@@ -28,7 +28,7 @@ const adhkar = (on: boolean) => ({
   evening: { on, time: '17:00' },
   sleep: { on, time: '22:30' },
 });
-const on = { friday: true, ramadan: true, shift: 0, adhkar: adhkar(false), done: { day: '', categories: [] }, khatma: null };
+const on = { friday: true, ramadan: true, shift: 0, eid: false, eidShift: 0, adhkar: adhkar(false), done: { day: '', categories: [] }, khatma: null };
 
 test('Ramadan 1448 runs from 8 February to 8 March 2027', () => {
   assert.equal(ramadanDay('07-02-2027'), null);
@@ -149,4 +149,25 @@ test('khatma: once a day, but not when the portion is read', () => {
   const days = [day('05-01-2027'), day('06-01-2027')];
   const list = buildReminders({ days, ...on, khatma: { time: '20:15', doneDay: '2027-01-05' } }, 0);
   assert.deepEqual(list.map((r) => [r.khatma, r.at.getDate(), r.at.getHours(), r.at.getMinutes()]), [[true, 6, 20, 15]]);
+});
+
+test('the Eid takbeer: the eve and day of al-Fitr, and five days of al-Adha 1448', () => {
+  assert.deepEqual(['07-03-2027', '08-03-2027', '09-03-2027', '10-03-2027'].map((d) => eidDay(d)), [null, 'fitrEve', 'fitr', null]);
+  const dates = (shift: number) =>
+    Array.from({ length: 31 }, (_, i) => `${String(i + 1).padStart(2, '0')}-05-2027`).filter((d) => eidDay(d, shift) === 'adha');
+  assert.deepEqual(dates(0), ['15-05-2027', '16-05-2027', '17-05-2027', '18-05-2027', '19-05-2027']);
+  assert.deepEqual(dates(1)[0], '16-05-2027');
+  assert.equal(eidDay('09-03-2027', 1), 'fitrEve');
+});
+
+test('Eid reminders follow Maghrib on the eve of al-Fitr and Fajr on the other days', () => {
+  const days = ['08-03-2027', '09-03-2027', '10-03-2027', '16-05-2027'].map((d) => day(d));
+  const eid = { ...on, friday: false, ramadan: false, eid: true };
+  const list = buildReminders({ days, ...eid }, 0);
+  assert.deepEqual(list.map((r) => [r.at.toISOString(), r.eid]), [
+    ['2027-03-08T16:30:00.000Z', true],
+    ['2027-03-09T03:50:00.000Z', true],
+    ['2027-05-16T03:50:00.000Z', true],
+  ]);
+  assert.equal(buildReminders({ days, ...eid, eid: false }, 0).length, 0);
 });

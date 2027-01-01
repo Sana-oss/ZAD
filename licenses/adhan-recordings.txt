@@ -13,3 +13,10 @@ None of the files states a license. The rights remain with the muezzins and publ
 
 Each <id>_takbeer.mp3 (the opening takbeers) and <id>_call.mp3 ("hayya 'ala-s-salah" and
 "hayya 'ala-l-falah") is a part cut from the recording of the same name. No words were changed.
+
+Eid takbeer (eid_takbeer, eid_takbeer_once)
+
+"Eid Takbir by Sheikh Ali Mullah", published by www.HaramainRecordings.com
+https://archive.org/details/EidTakbirBySheikhAliMullah
+Marked by the uploader as public domain (http://creativecommons.org/licenses/publicdomain/).
+eid_takbeer_once.mp3 is its first round. No words were changed.

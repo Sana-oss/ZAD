@@ -182,6 +182,9 @@ export interface UserSettings {
   ramadanReminders: boolean;
   /** Days the local sighting starts Ramadan after (+) or before (-) Umm al-Qura. */
   ramadanShift: -1 | 0 | 1;
+  eidReminders: boolean;
+  /** The same for the months of the two Eids, which are sighted apart. */
+  eidShift: -1 | 0 | 1;
   /** Android app only: daily reminders at 'HH:MM' on the phone's clock. */
   adhkarReminders: Record<ReminderCategory, { on: boolean; time: string }>;
   favorites: string[]; // List of Dhikr IDs

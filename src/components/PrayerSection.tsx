@@ -11,6 +11,7 @@ import {
   convertTo12Hour,
 } from '../services/prayerTimesService';
 import { PrayerMethodKey, PrayerTime } from '../types';
+import { EidTakbeerCard } from './EidTakbeerCard';
 import { AdhanSettingsCard } from './AdhanSettingsCard';
 import { NextPrayerHero } from './NextPrayerHero';
 import { QiblaCompass } from './QiblaCompass';
@@ -122,7 +123,10 @@ export const PrayerSection: React.FC = () => {
           </section>
           <QiblaCompass location={settings.prayerLocation ?? DEFAULT_LOCATION} />
         </div>
-        <AdhanSettingsCard />
+        <div className="flex flex-col gap-5">
+          <AdhanSettingsCard />
+          <EidTakbeerCard />
+        </div>
       </div>
     </div>
   );

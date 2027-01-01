@@ -19,6 +19,8 @@ const ADHAN_CHANNEL_PREFIX = 'adhan_v3_';
 const LEGACY_CHANNEL_IDS = ['prayer_times', 'prayer_times_adhan', 'prayer_times_adhan_v2'];
 // Reminders ring with the phone's own notification sound, never the adhan.
 const REMINDER_CHANNEL_ID = 'reminders_v1';
+// The sound of a channel is fixed: raise the number if the recording changes.
+const EID_CHANNEL_ID = 'eid_takbeer_v1';
 // Ids from here up are for the settings test buttons; outside the range used by
 // the schedule (dayIndex * 100 + n, roughly 2e6) and within int32.
 const TEST_NOTIFICATION_ID = 2_000_000_000;
@@ -105,7 +107,7 @@ export const cancelNotifications = async (): Promise<void> => {
   await inTurn(cancelAllNative);
 };
 
-const createReminderChannel = async (): Promise<void> => {
+const createReminderChannels = async (): Promise<void> => {
   if (Capacitor.getPlatform() !== 'android') return;
   await LocalNotifications.createChannel({
     id: REMINDER_CHANNEL_ID,
@@ -114,6 +116,15 @@ const createReminderChannel = async (): Promise<void> => {
     importance: 3,
     visibility: 1,
     vibration: true,
+  });
+  await LocalNotifications.createChannel({
+    id: EID_CHANNEL_ID,
+    name: 'تكبيرات العيد',
+    description: 'تذكير بصوت التكبير في أيام العيدين',
+    importance: 4,
+    visibility: 1,
+    vibration: true,
+    sound: 'eid_takbeer_once',
   });
 };
 
@@ -167,8 +178,8 @@ const toNotification = async (r: Reminder): Promise<LocalNotification> => {
     title: r.title,
     body: r.body,
     schedule: { at: r.at, allowWhileIdle: true },
-    channelId: REMINDER_CHANNEL_ID,
-    extra: { hadithId: r.hadithId, category: r.category, khatma: r.khatma },
+    channelId: r.eid ? EID_CHANNEL_ID : REMINDER_CHANNEL_ID,
+    extra: { hadithId: r.hadithId, category: r.category, khatma: r.khatma, eid: r.eid },
   };
   if (!r.hadithId) return notification;
   const hadith = await hadithService.getById(r.hadithId, 'ar');
@@ -195,7 +206,7 @@ const replaceSchedule = async (input: ScheduleInput): Promise<void> => {
     buildReminders({ days: input.days, ...input.reminders }).map(toNotification)
   );
   const adhanChannel = await createPrayerChannel(input.adhan);
-  await createReminderChannel();
+  await createReminderChannels();
   const notifications = [...(input.prayers ? buildAdhanNotifications(input, adhanChannel) : []), ...reminders];
   await cancelAllNative();
   if (notifications.length > 0) await LocalNotifications.schedule({ notifications });
@@ -205,7 +216,7 @@ const replaceSchedule = async (input: ScheduleInput): Promise<void> => {
 export const scheduleSampleReminders = async (): Promise<boolean> => {
   if (!isNativePlatform()) return false;
   if (!(await ensureNativeNotificationPermission())) return false;
-  await createReminderChannel();
+  await createReminderChannels();
   const at = new Date(Date.now() + 60_000);
   await LocalNotifications.schedule({
     notifications: await Promise.all(
@@ -217,11 +228,11 @@ export const scheduleSampleReminders = async (): Promise<boolean> => {
 
 /** Calls back with what a tapped reminder is about, also when the tap started the app. */
 export const onReminderTap = (
-  open: (target: { hadithId?: string; category?: ReminderCategory; khatma?: boolean }) => void
+  open: (target: { hadithId?: string; category?: ReminderCategory; khatma?: boolean; eid?: boolean }) => void
 ): Promise<PluginListenerHandle> =>
   LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
-    const { hadithId, category, khatma } = notification.extra ?? {};
-    if (hadithId || category || khatma) open({ hadithId, category, khatma });
+    const { hadithId, category, khatma, eid } = notification.extra ?? {};
+    if (hadithId || category || khatma || eid) open({ hadithId, category, khatma, eid });
   });
 
 /**

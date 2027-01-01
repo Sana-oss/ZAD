@@ -19,6 +19,8 @@ test('every muezzin has the adhan and its parts, the same on the website and in 
   }
   assert.equal(seen.size, MUEZZINS.length * 3);
   assert.ok(existsSync('android/app/src/main/res/raw/silence.mp3'));
+  assert.ok(existsSync('public/sounds/eid_takbeer.mp3'));
+  assert.equal(hash('android/app/src/main/res/raw/eid_takbeer_once.mp3'), hash('public/sounds/eid_takbeer_once.mp3'));
 });
 
 test('choices of older versions keep their meaning', () => {

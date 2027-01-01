@@ -70,6 +70,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   fridayReminder: true,
   ramadanReminders: true,
   ramadanShift: 0,
+  eidReminders: true,
+  eidShift: 0,
   adhkarReminders: {
     morning: { on: true, time: '07:00' },
     evening: { on: true, time: '17:00' },
