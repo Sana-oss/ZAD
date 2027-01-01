@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">ZAD</string>
-    <string name="title_activity_main">ZAD</string>
-    <string name="package_name">com.sanaoss.zad</string>
-    <string name="custom_url_scheme">com.sanaoss.zad</string>
+    <string name="app_name" translatable="false">ZAD</string>
+    <string name="title_activity_main" translatable="false">ZAD</string>
+    <string name="package_name" translatable="false">com.sanaoss.zad</string>
+    <string name="custom_url_scheme" translatable="false">com.sanaoss.zad</string>
     <string name="widget_name">Prayer times</string>
     <string name="widget_description">The next prayer, and today\'s portion of your khatma</string>
     <string name="widget_empty">Open ZAD to show the prayer times</string>
