@@ -40,11 +40,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        // Not when Android restores the app or opens it from the recent apps.
-        boolean fromRecents = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
-        if (savedInstanceState == null && !fromRecents) rememberTap(getIntent());
+        // A tap from before Android closed the app, not a new one.
+        if (savedInstanceState != null) getIntent().removeExtra(EXTRA_TAPPED);
+        registerPlugin(ShellPlugin.class);
+        super.onCreate(savedInstanceState); // passes the intent to onNewIntent
 
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
@@ -81,8 +80,6 @@ public class MainActivity extends BridgeActivity {
         });
 
         if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().addJavascriptInterface(new SystemBarsBridge(), "ZadSystemBars");
-            getBridge().getWebView().addJavascriptInterface(new WidgetBridge(), "ZadWidget");
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
                 public void onPageLoaded(WebView webView) {
@@ -90,6 +87,11 @@ public class MainActivity extends BridgeActivity {
                 }
             });
         }
+    }
+
+    void addPageObjects(WebView webView) {
+        webView.addJavascriptInterface(new SystemBarsBridge(), "ZadSystemBars");
+        webView.addJavascriptInterface(new WidgetBridge(), "ZadWidget");
     }
 
     @Override
@@ -102,7 +104,8 @@ public class MainActivity extends BridgeActivity {
 
     private boolean rememberTap(Intent intent) {
         String part = intent.getStringExtra(EXTRA_TAPPED);
-        if (part == null) return false;
+        boolean fromRecents = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (part == null || fromRecents) return false;
         tapped.set(part);
         return true;
     }
