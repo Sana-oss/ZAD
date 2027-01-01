@@ -4,6 +4,7 @@ import { usePageTurn } from '../hooks/usePageTurn';
 import { DHIKR_LIST, CATEGORIES } from '../data/adhkar';
 import { Category, Dhikr, DhikrCategory } from '../types';
 import { DhikrSource } from './content/DhikrSource';
+import { TasbihCounter } from './tasbih/TasbihCounter';
 import { dhikrAttribution, sourceLine } from '../services/content/attribution';
 import {
   Copy,
@@ -27,6 +28,7 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
+  CircleDashed,
 } from 'lucide-react';
 import { arabicCountNoun } from '../utils/arabicPlural';
 
@@ -67,7 +69,7 @@ export const AdhkarListPage: React.FC = () => {
   const isAr = settings.language === 'ar';
 
   // Local state
-  const [selectedTab, setSelectedTab] = useState<DhikrCategory>(
+  const [selectedTab, setSelectedTab] = useState<DhikrCategory | 'counter'>(
     activeCategory || 'morning'
   );
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -176,12 +178,12 @@ export const AdhkarListPage: React.FC = () => {
     const allDone = categoryDhikr.every(
       (d) => d.id === currentDhikr.id || (dhikrCounts[d.id] || 0) >= d.count
     );
-    if (allDone) markCategoryCompleted(selectedTab);
+    if (allDone) markCategoryCompleted(currentDhikr.category);
     if (currentIndex < totalInCategory - 1) {
       // Unless the reader has moved on meanwhile.
       setTimeout(() => setCurrentIndex((index) => (index === currentIndex ? index + 1 : index)), 400);
     }
-  }, [currentDhikr, dhikrCounts, categoryDhikr, currentIndex, totalInCategory, selectedTab, goToNext, incrementDhikrCount, markCategoryCompleted]);
+  }, [currentDhikr, dhikrCounts, categoryDhikr, currentIndex, totalInCategory, goToNext, incrementDhikrCount, markCategoryCompleted]);
 
   const { touchHandlers, cardStyle } = usePageTurn(goToNext, goToPrev, isAr);
 
@@ -198,21 +200,24 @@ export const AdhkarListPage: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [incrementAndCheck]);
 
-  if (!currentDhikr) return null;
+  const isCounter = selectedTab === 'counter';
+  const category = CATEGORIES.find((c) => c.id === selectedTab);
+  // Every category has a dhikr; the free counter is none of them.
+  if (!isCounter && (!currentDhikr || !category)) return null;
 
-  const currentCount = dhikrCounts[currentDhikr.id] || 0;
-  const isCompleted = currentCount >= currentDhikr.count;
-  const remaining = Math.max(0, currentDhikr.count - currentCount);
-  const isFav = isFavorite(currentDhikr.id);
+  const currentCount = dhikrCounts[currentDhikr?.id] || 0;
+  const isCompleted = !!currentDhikr && currentCount >= currentDhikr.count;
+  const remaining = currentDhikr ? Math.max(0, currentDhikr.count - currentCount) : 0;
+  const isFav = !!currentDhikr && isFavorite(currentDhikr.id);
 
-  const category = CATEGORIES.find((c) => c.id === selectedTab)!;
   const categoryName = (c: Category) => (isAr ? c.nameAr : c.nameEn);
   const isCategoryDone = (id: DhikrCategory) =>
     DHIKR_LIST.every((d) => d.category !== id || (dhikrCounts[d.id] || 0) >= d.count);
-  const chooseCategory = (id: DhikrCategory) => {
+  const chooseCategory = (id: DhikrCategory | 'counter') => {
     setSelectedTab(id);
     setShowAll(false);
   };
+  const counterName = isAr ? 'المسبحة' : 'Counter';
   const Previous = isAr ? ChevronRight : ChevronLeft;
   const Next = isAr ? ChevronLeft : ChevronRight;
   const arrow =
@@ -235,6 +240,17 @@ export const AdhkarListPage: React.FC = () => {
               <LayoutGrid className="h-5 w-5" />
             </button>
             <div ref={tabsRef} className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+              <button
+                data-tab="counter"
+                onClick={() => chooseCategory('counter')}
+                aria-pressed={isCounter}
+                className={`source-text flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold transition-colors active-press ${
+                  isCounter ? 'bg-[#f6efdf] text-[#2f4f37]' : 'bg-white/10 hover:bg-white/20'
+                }`}
+              >
+                <CircleDashed className="h-4 w-4" />
+                {counterName}
+              </button>
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
@@ -255,6 +271,15 @@ export const AdhkarListPage: React.FC = () => {
 
           {showAll ? (
             <div className="grid grid-cols-3 gap-2 px-4 pt-4 sm:grid-cols-4 sm:px-6" id="all-categories">
+              <button
+                onClick={() => chooseCategory('counter')}
+                className={`source-text flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl p-2 text-center text-xs font-semibold leading-snug transition-colors active-press ${
+                  isCounter ? 'bg-[#f6efdf] text-[#2f4f37]' : 'bg-white/10 hover:bg-white/20'
+                }`}
+              >
+                <CircleDashed className="h-5 w-5" />
+                {counterName}
+              </button>
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
@@ -271,6 +296,8 @@ export const AdhkarListPage: React.FC = () => {
                 </button>
               ))}
             </div>
+          ) : isCounter || !category ? (
+            <h2 className="source-text px-5 pt-3 text-2xl font-bold sm:px-6">{counterName}</h2>
           ) : (
             <div className="px-5 pt-4 sm:px-6">
               <div className="flex items-center justify-between gap-4">
@@ -300,7 +327,9 @@ export const AdhkarListPage: React.FC = () => {
         </div>
       </section>
 
-      {!showAll && (
+      {!showAll && isCounter && <TasbihCounter />}
+
+      {!showAll && !isCounter && (
         <>
           <div
             className="relative mx-auto -mt-8 max-w-3xl px-4 sm:px-6"
