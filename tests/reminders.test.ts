@@ -3,13 +3,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   buildReminders,
-  dayNumber,
   FRIDAY_HADITHS,
   fridayHadith,
   RAMADAN_HADITHS,
-  ramadanDay,
   SAMPLE_REMINDERS,
 } from '../src/services/reminders';
+import { dayNumber, ramadanDay } from '../src/services/hijri';
 import type { PrayerTimesData } from '../src/services/prayerTimesService';
 
 const TIMES = { fajr: '05:30', sunrise: '07:00', dhuhr: '12:30', asr: '15:40', maghrib: '18:10', isha: '19:30' };
@@ -24,7 +23,12 @@ const day = (dateKey: string, timezone = 'Africa/Tripoli', times: Record<string,
       nameAr: { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' }[id],
     })),
   }) as unknown as PrayerTimesData;
-const on = { friday: true, ramadan: true, shift: 0 };
+const adhkar = (on: boolean) => ({
+  morning: { on, time: '07:00' },
+  evening: { on, time: '17:00' },
+  sleep: { on, time: '22:30' },
+});
+const on = { friday: true, ramadan: true, shift: 0, adhkar: adhkar(false), done: { day: '', categories: [] } };
 
 test('Ramadan 1448 runs from 8 February to 8 March 2027', () => {
   assert.equal(ramadanDay('07-02-2027'), null);
@@ -108,11 +112,35 @@ test('every hadith is bundled, graded sahih and short enough to be shown whole',
       )
     )
   );
-  const ids = [...FRIDAY_HADITHS, ...Object.values(RAMADAN_HADITHS), ...SAMPLE_REMINDERS.map((r) => r.hadithId)];
+  const ids = [...FRIDAY_HADITHS, ...Object.values(RAMADAN_HADITHS), ...SAMPLE_REMINDERS.flatMap((r) => r.hadithId ?? [])];
   for (const id of ids) {
     const h = all.get(id);
     assert.ok(h, id);
     assert.equal(h.grade.trim(), 'صحيح', id);
     assert.ok(h.hadeeth.length <= 300, id);
   }
+});
+
+test('adhkar: each at its own hour on the phone clock, and not once they are finished', () => {
+  const days = [day('05-01-2027'), day('06-01-2027')];
+  const input = { days, ...on, adhkar: { ...adhkar(true), evening: { on: false, time: '17:00' } } };
+  const list = buildReminders(input, 0);
+  assert.deepEqual(list.map((r) => r.category), ['morning', 'sleep', 'morning', 'sleep']);
+  assert.deepEqual([list[1].at.getDate(), list[1].at.getHours(), list[1].at.getMinutes()], [5, 22, 30]);
+  assert.ok(list.every((r) => r.title && r.body && !r.hadithId));
+
+  const done = { day: '2027-01-05', categories: ['morning' as const] };
+  assert.deepEqual(
+    buildReminders({ ...input, done }, 0).map((r) => [r.category, r.at.getDate()]),
+    [['sleep', 5], ['morning', 6], ['sleep', 6]]
+  );
+});
+
+test('30 busy days of Ramadan stay below the 500 alarms of Android', () => {
+  const days = Array.from({ length: 30 }, (_, i) =>
+    day(new Date(Date.UTC(2027, 1, 8 + i)).toISOString().slice(0, 10).split('-').reverse().join('-'))
+  );
+  const list = buildReminders({ days, ...on, adhkar: adhkar(true) }, 0);
+  assert.equal(new Set(list.map((r) => r.id)).size, list.length);
+  assert.ok(list.length + days.length * 6 < 500);
 });

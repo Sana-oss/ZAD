@@ -65,6 +65,11 @@ const DEFAULT_SETTINGS: UserSettings = {
   fridayReminder: true,
   ramadanReminders: true,
   ramadanShift: 0,
+  adhkarReminders: {
+    morning: { on: true, time: '07:00' },
+    evening: { on: true, time: '17:00' },
+    sleep: { on: true, time: '22:00' },
+  },
   favorites: [],
   favoriteHadiths: [],
   quranTranslation: DEFAULT_TRANSLATION,

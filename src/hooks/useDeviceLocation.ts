@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../context/AppContext';
-import { LocationError, prayerTimesService } from '../services/prayerTimesService';
+import { LocationError, deviceTimeZone, geolocationService } from '../services/prayerTimesService';
 
 const DENIED = Capacitor.isNativePlatform()
   ? {
@@ -44,12 +44,13 @@ export function useDeviceLocation() {
     setLocating(true);
     setError(null);
     try {
-      const { latitude, longitude } = await prayerTimesService.getLocation();
+      const { latitude, longitude } = await geolocationService.getCurrentPosition();
       // Save before looking up the city, so a slow lookup does not hold up the times.
-      updateSettings({ prayerLocation: { latitude, longitude } });
+      const timezone = deviceTimeZone();
+      updateSettings({ prayerLocation: { latitude, longitude, timezone } });
       setLocating(false);
-      const cityName = await prayerTimesService.reverseGeocode(latitude, longitude);
-      if (cityName) updateSettings({ prayerLocation: { latitude, longitude, cityName } });
+      const cityName = await geolocationService.reverseGeocode(latitude, longitude);
+      if (cityName) updateSettings({ prayerLocation: { latitude, longitude, timezone, cityName } });
     } catch (err) {
       // The saved location, if any, stays in use.
       if (LocationError.isPermissionDenied(err)) {

@@ -51,8 +51,8 @@ export interface PrayerTime {
 /**
  * Stable key for a prayer-time calculation method.
  *
- * The key is what gets persisted in settings; the underlying Aladhan numeric
- * method id is an implementation detail owned by prayerTimesService.
+ * The key is what gets persisted in settings; the angles behind it
+ * are an implementation detail owned by prayerTimesService.
  */
 export type PrayerMethodKey =
   | 'libya'
@@ -68,6 +68,8 @@ export interface PrayerLocation {
   latitude: number;
   longitude: number;
   cityName?: string;
+  /** IANA timezone of the phone when the location was found. */
+  timezone?: string;
 }
 
 /** A label the source publishes in both interface languages. */
@@ -160,6 +162,9 @@ export interface QuranBookmark {
   createdAt: number;
 }
 
+/** The adhkar with a reminder of their own. */
+export type ReminderCategory = 'morning' | 'evening' | 'sleep';
+
 export interface UserSettings {
   theme: 'light' | 'dark';
   fontFamily: 'ibmPlexSans' | 'tajawal';
@@ -175,6 +180,8 @@ export interface UserSettings {
   ramadanReminders: boolean;
   /** Days the local sighting starts Ramadan after (+) or before (-) Umm al-Qura. */
   ramadanShift: -1 | 0 | 1;
+  /** Android app only: daily reminders at 'HH:MM' on the phone's clock. */
+  adhkarReminders: Record<ReminderCategory, { on: boolean; time: string }>;
   favorites: string[]; // List of Dhikr IDs
   favoriteHadiths: string[]; // List of HadeethEnc ids
   quranProgress: {

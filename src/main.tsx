@@ -6,9 +6,11 @@ import hafsFont from './assets/fonts/UthmanicHafs1.woff2?url';
 import uthmanFont from './assets/fonts/UthmanTN1.woff2?url';
 import { Capacitor } from '@capacitor/core';
 import { contentManifest, contentUrl } from './services/content/manifest';
+import { removeLegacyTimesCache } from './services/prayerTimesService';
 import { removeLegacyQuranCache } from './services/quranService';
 
 removeLegacyQuranCache();
+removeLegacyTimesCache();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

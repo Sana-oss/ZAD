@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import type { ReminderCategory } from '../types';
+import { REMINDER_CATEGORIES } from '../services/reminders';
 import { ensureNativeNotificationPermission, scheduleSampleReminders } from '../services/nativeNotificationService';
 import { Row, Segmented, Switch } from './Controls';
 import { TryRow } from './TryRow';
 
-/** Friday and Ramadan reminders. Android app only: a closed website cannot notify. */
+const ADHKAR_NAMES: Record<ReminderCategory, { ar: string; en: string }> = {
+  morning: { ar: 'أذكار الصباح', en: 'Morning adhkar' },
+  evening: { ar: 'أذكار المساء', en: 'Evening adhkar' },
+  sleep: { ar: 'أذكار النوم', en: 'Sleep adhkar' },
+};
+
+/** Adhkar, Friday and Ramadan reminders. Android app only: a closed website cannot notify. */
 export const ReminderSettings: React.FC = () => {
   const { settings, updateSettings } = useApp();
   const isAr = settings.language === 'ar';
@@ -13,6 +21,10 @@ export const ReminderSettings: React.FC = () => {
   const toggle = async (key: 'fridayReminder' | 'ramadanReminders', on: boolean) => {
     updateSettings({ [key]: on && (await ensureNativeNotificationPermission()) });
   };
+
+  const { adhkarReminders } = settings;
+  const setAdhkar = (category: ReminderCategory, change: Partial<{ on: boolean; time: string }>) =>
+    updateSettings({ adhkarReminders: { ...adhkarReminders, [category]: { ...adhkarReminders[category], ...change } } });
 
   const sendSamples = async () => {
     try {
@@ -37,6 +49,34 @@ export const ReminderSettings: React.FC = () => {
 
   return (
     <>
+      {REMINDER_CATEGORIES.map((category) => {
+        const name = ADHKAR_NAMES[category][isAr ? 'ar' : 'en'];
+        const { on, time } = adhkarReminders[category];
+        return (
+          <Row key={category} title={name}>
+            <div className="flex shrink-0 items-center gap-3">
+              {on && (
+                <input
+                  type="time"
+                  id={`time-${category}`}
+                  value={time}
+                  onChange={(e) => e.target.value && setAdhkar(category, { time: e.target.value })}
+                  aria-label={isAr ? `وقت تذكير ${name}` : `Time of the ${name} reminder`}
+                  className="rounded-xl bg-surface-muted px-2.5 py-1.5 text-sm font-semibold tabular-nums text-text-primary [&::-webkit-calendar-picker-indicator]:hidden"
+                />
+              )}
+              <Switch
+                id={`switch-adhkar-${category}`}
+                label={name}
+                on={on}
+                onChange={async (next) =>
+                  setAdhkar(category, { on: next && (await ensureNativeNotificationPermission()) })
+                }
+              />
+            </div>
+          </Row>
+        );
+      })}
       <Row title={friday} note={isAr ? 'حديث كل جمعة الساعة 9 صباحًا' : 'A hadith every Friday at 9 am'}>
         <Switch id="switch-friday" label={friday} on={settings.fridayReminder} onChange={(on) => toggle('fridayReminder', on)} />
       </Row>
@@ -63,7 +103,7 @@ export const ReminderSettings: React.FC = () => {
       <TryRow
         id="btn-sample-reminders"
         title={isAr ? 'تجربة التذكيرات' : 'Try the reminders'}
-        note={isAr ? 'نموذج للجمعة ونموذج لرمضان بعد دقيقة' : 'A Friday and a Ramadan sample in a minute'}
+        note={isAr ? 'نموذج للجمعة ولرمضان وللأذكار بعد دقيقة' : 'A Friday, a Ramadan and an adhkar sample in a minute'}
         status={status}
         onTry={sendSamples}
       />

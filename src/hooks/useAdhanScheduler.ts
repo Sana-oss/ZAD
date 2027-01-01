@@ -1,18 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../context/AppContext';
 import {
-  PrayerTimesService,
-  DEFAULT_METHOD,
   DEFAULT_LOCATION,
   DEFAULT_NOTIF_PREFS,
+  getPrayerTimes,
   prayerInstantMs,
-  type PrayerTimesData,
 } from '../services/prayerTimesService';
 import { adhanAudioService } from '../services/adhanAudioService';
 import { showAppNotification } from '../services/notify';
-
-const service = new PrayerTimesService();
 
 const DEFAULT_ADHAN = { soundOption: 'makkah' };
 
@@ -26,42 +22,12 @@ export const useAdhanScheduler = (): void => {
   const { settings } = useApp();
   const isNative = Capacitor.isNativePlatform();
 
-  const [timetable, setTimetable] = useState<PrayerTimesData | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
   // Latest values in refs so the 1s interval never runs on stale closures.
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const timetableRef = useRef(timetable);
-  timetableRef.current = timetable;
 
   const lastTickRef = useRef<number | null>(null);
   const firedRef = useRef<Set<string>>(new Set());
-  const loadedDateRef = useRef<string>('');
-
-  const lat = settings.prayerLocation?.latitude ?? DEFAULT_LOCATION.latitude;
-  const lon = settings.prayerLocation?.longitude ?? DEFAULT_LOCATION.longitude;
-  const method = settings.prayerMethod ?? DEFAULT_METHOD;
-
-  // Load today's times whenever location/method changes or the day rolls over.
-  useEffect(() => {
-    let cancelled = false;
-    service
-      .getPrayerTimes(lat, lon, method)
-      .then((data) => {
-        if (cancelled) return;
-        loadedDateRef.current = new Date().toDateString();
-        setTimetable(data);
-        // A new day means fresh firing slots.
-        firedRef.current.clear();
-      })
-      .catch(() => {
-        // Silent: the card surfaces fetch errors; retry happens on next dependency change.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [lat, lon, method, reloadKey]);
 
   // Unlock audio on first user gesture (browser autoplay policy). Prime the
   // sound the user actually picked so prayer-time playback is already armed.
@@ -83,15 +49,6 @@ export const useAdhanScheduler = (): void => {
       const lastMs = lastTickRef.current;
       lastTickRef.current = nowMs;
 
-      const current = timetableRef.current;
-      if (!current) return;
-
-      // Day rollover -> refetch tomorrow's times and reset firing slots.
-      if (loadedDateRef.current && loadedDateRef.current !== now.toDateString()) {
-        setReloadKey((k) => k + 1);
-        return;
-      }
-
       // First tick after mount/load only establishes the baseline
       // so past prayers are not replayed.
       if (lastMs === null) return;
@@ -100,6 +57,7 @@ export const useAdhanScheduler = (): void => {
       if (!settings.prayerNotifications) return;
 
       const prefs = settings.prayerNotificationPrefs ?? DEFAULT_NOTIF_PREFS;
+      const current = getPrayerTimes(settings.prayerLocation ?? DEFAULT_LOCATION, settings.prayerMethod, undefined, now);
       const dayKey = current.dateKey;
 
       for (const prayer of current.prayers) {

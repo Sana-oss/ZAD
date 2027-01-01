@@ -1,22 +1,21 @@
 import { PrayerTime, PrayerMethodKey } from '../types';
 import { Capacitor } from '@capacitor/core';
+import { dayNumber, ramadanDay } from './hijri';
+import { sunTimes, type TwilightRule } from './sunTimes';
 
 export interface LocationCoords {
   latitude: number;
   longitude: number;
   cityName?: string;
+  /** IANA timezone; the phone's own when the location was saved without one. */
+  timezone?: string;
 }
 
 export interface PrayerTimesData {
   prayers: PrayerTime[];
-  dateHijri: string;
-  dateGregorian: string;
-  methodName: string;
-  qiblaDegrees: number;
-  timestamp: number;
   /** IANA timezone of the prayer location, e.g. 'Africa/Tripoli'. */
   timezone: string;
-  /** 'DD-MM-YYYY' the timetable was requested for, in the location's timezone. */
+  /** 'DD-MM-YYYY' of the timetable, in the location's timezone. */
   dateKey: string;
 }
 
@@ -26,11 +25,11 @@ export interface NextPrayerInfo {
   isNextDay: boolean;
 }
 
-export interface PrayerMethod {
+export interface PrayerMethod extends TwilightRule {
   /** Stable key persisted in user settings. */
   key: PrayerMethodKey;
-  /** Aladhan v1 numeric calculation-method id. */
-  aladhanId: number;
+  /** Minutes from Maghrib to Isha in Ramadan, where the authority sets them apart. */
+  ramadanIshaMinutes?: number;
   nameAr: string;
   nameEn: string;
   /**
@@ -42,28 +41,22 @@ export interface PrayerMethod {
   safetyMinutes?: Partial<Record<PrayerTime['id'], number>>;
 }
 
-/**
- * Calculation methods offered in the UI.
- *
- * `aladhanId` values are verified against the API's own `meta.method.name`:
- * 1=Karachi, 2=ISNA, 3=MWL, 4=Umm Al-Qura, 5=Egyptian, 8=Gulf Region,
- * 12=Union Organization Islamic de France (UOIF).
- */
+/** Calculation methods offered in the UI. */
 export const PRAYER_METHODS: PrayerMethod[] = [
   {
     key: 'libya',
-    aladhanId: 5,
+    fajrAngle: 19.5, isha: { angle: 17.5 },
     nameAr: 'ليبيا (طرابلس)',
     nameEn: 'Libya (Tripoli)',
     safetyMinutes: { fajr: 4.5, sunrise: -1, dhuhr: 3, maghrib: 3.5, isha: 4 },
   },
-  { key: 'makkah', aladhanId: 4, nameAr: 'أم القرى، مكة المكرمة', nameEn: 'Umm Al-Qura, Makkah' },
-  { key: 'egypt', aladhanId: 5, nameAr: 'الهيئة المصرية العامة للمساحة', nameEn: 'Egyptian General Authority of Survey' },
-  { key: 'gulf', aladhanId: 8, nameAr: 'منطقة الخليج', nameEn: 'Gulf Region' },
-  { key: 'mwl', aladhanId: 3, nameAr: 'رابطة العالم الإسلامي', nameEn: 'Muslim World League' },
-  { key: 'uoif', aladhanId: 12, nameAr: 'الاتحاد الإسلامي لفرنسا (UOIF)', nameEn: 'Union of Islamic Organizations of France' },
-  { key: 'isna', aladhanId: 2, nameAr: 'الجمعية الإسلامية لأمريكا الشمالية (ISNA)', nameEn: 'Islamic Society of North America (ISNA)' },
-  { key: 'karachi', aladhanId: 1, nameAr: 'جامعة كراتشي', nameEn: 'University of Karachi' },
+  { key: 'makkah', fajrAngle: 18.5, isha: { minutes: 90 }, ramadanIshaMinutes: 120, nameAr: 'أم القرى، مكة المكرمة', nameEn: 'Umm Al-Qura, Makkah' },
+  { key: 'egypt', fajrAngle: 19.5, isha: { angle: 17.5 }, nameAr: 'الهيئة المصرية العامة للمساحة', nameEn: 'Egyptian General Authority of Survey' },
+  { key: 'gulf', fajrAngle: 19.5, isha: { minutes: 90 }, nameAr: 'منطقة الخليج', nameEn: 'Gulf Region' },
+  { key: 'mwl', fajrAngle: 18, isha: { angle: 17 }, nameAr: 'رابطة العالم الإسلامي', nameEn: 'Muslim World League' },
+  { key: 'uoif', fajrAngle: 12, isha: { angle: 12 }, nameAr: 'الاتحاد الإسلامي لفرنسا (UOIF)', nameEn: 'Union of Islamic Organizations of France' },
+  { key: 'isna', fajrAngle: 15, isha: { angle: 15 }, nameAr: 'الجمعية الإسلامية لأمريكا الشمالية (ISNA)', nameEn: 'Islamic Society of North America (ISNA)' },
+  { key: 'karachi', fajrAngle: 18, isha: { angle: 18 }, nameAr: 'جامعة كراتشي', nameEn: 'University of Karachi' },
 ];
 
 export const DEFAULT_METHOD: PrayerMethodKey = 'libya';
@@ -97,23 +90,11 @@ export const findPrayerMethod = (key: PrayerMethodKey): PrayerMethod =>
   PRAYER_METHODS.find((m) => m.key === key) ??
   PRAYER_METHODS.find((m) => m.key === DEFAULT_METHOD)!;
 
-/**
- * Adds a signed number of minutes to an "HH:MM" wall-clock time.
- * Fractional minutes are allowed (Libya's Fajr safety margin is +4.5 min) and
- * the result is rounded to the nearest minute, wrapping past midnight.
- */
-export const applyMinuteOffset = (time: string, minutes: number): string => {
-  const [h, m] = time.split(':').map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return time;
-  const total = Math.round(h * 60 + m + minutes);
-  const wrapped = ((total % 1440) + 1440) % 1440;
-  return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
-};
-
 export const DEFAULT_LOCATION: LocationCoords = {
   latitude: 24.7136,
   longitude: 46.6753,
   cityName: 'الرياض',
+  timezone: 'Asia/Riyadh',
 };
 
 export const DEFAULT_NOTIF_PREFS: Record<PrayerTime['id'], boolean> = {
@@ -123,13 +104,6 @@ export const DEFAULT_NOTIF_PREFS: Record<PrayerTime['id'], boolean> = {
   asr: true,
   maghrib: true,
   isha: true,
-};
-
-export const formatDateKey = (date: Date): string => {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${dd}-${mm}-${yyyy}`;
 };
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -153,8 +127,8 @@ const zonedParts = (date: Date, timeZone: string): { year: number; month: number
  * Prayer times belong to the location's calendar day, which is not always the
  * device's day (a device left on UTC, or a traveller).
  */
-export const dateKeyInTimeZone = (offsetDays: number, timeZone: string): string => {
-  const now = zonedParts(new Date(), timeZone);
+export const dateKeyInTimeZone = (offsetDays: number, timeZone: string, from = new Date()): string => {
+  const now = zonedParts(from, timeZone);
   const shifted = new Date(Date.UTC(now.year, now.month - 1, now.day + offsetDays));
   return `${pad2(shifted.getUTCDate())}-${pad2(shifted.getUTCMonth() + 1)}-${shifted.getUTCFullYear()}`;
 };
@@ -213,103 +187,54 @@ export const zonedWallClockToDate = (dateKey: string, timeStr: string, timeZone:
 export const prayerInstantMs = (dateKey: string, time: string, timezone: string): number =>
   zonedWallClockToDate(dateKey, time, timezone).getTime();
 
-class PrayerTimesCache {
-  private prefix = 'prayer_times_cache_v1_';
-  private ttl = 86400000;
+export const deviceTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-  get(key: string): PrayerTimesData | null {
-    try {
-      const raw = localStorage.getItem(this.prefix + key);
-      if (!raw) return null;
-      const entry = JSON.parse(raw) as { data: PrayerTimesData; cachedAt: number };
-      if (Date.now() - entry.cachedAt > this.ttl) {
-        localStorage.removeItem(this.prefix + key);
-        return null;
-      }
-      return entry.data;
-    } catch {
-      return null;
+const toMinute = (ms: number): number => Math.round(ms / 60000) * 60000;
+
+const PRAYER_NAMES: Omit<PrayerTime, 'time'>[] = [
+  { id: 'fajr', nameAr: 'الفجر', nameEn: 'Fajr' },
+  { id: 'sunrise', nameAr: 'الشروق', nameEn: 'Sunrise' },
+  { id: 'dhuhr', nameAr: 'الظهر', nameEn: 'Dhuhr' },
+  { id: 'asr', nameAr: 'العصر', nameEn: 'Asr' },
+  { id: 'maghrib', nameAr: 'المغرب', nameEn: 'Maghrib' },
+  { id: 'isha', nameAr: 'العشاء', nameEn: 'Isha' },
+];
+
+/**
+ * The times of one day, calculated on the device from the position of the sun:
+ * no network, and the location is sent nowhere. Without a `dateKey` it is the
+ * current day at the location.
+ */
+export const getPrayerTimes = (
+  location: LocationCoords,
+  methodKey: PrayerMethodKey = DEFAULT_METHOD,
+  dateKey?: string,
+  now = new Date(),
+): PrayerTimesData => {
+  const method = findPrayerMethod(methodKey);
+  const timezone = location.timezone ?? deviceTimeZone();
+  const key = dateKey ?? dateKeyInTimeZone(0, timezone, now);
+  const isha =
+    method.ramadanIshaMinutes && ramadanDay(key) !== null ? { minutes: method.ramadanIshaMinutes } : method.isha;
+  const times = sunTimes(dayNumber(key) * 86400000, location.latitude, location.longitude, { ...method, isha });
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return {
+    prayers: PRAYER_NAMES.map((p) => ({ ...p, time: clock.format(toMinute(times[p.id] + (method.safetyMinutes?.[p.id] ?? 0) * 60000)) })),
+    timezone,
+    dateKey: key,
+  };
+};
+
+/** Older versions saved the responses of an online timetable. */
+export const removeLegacyTimesCache = (): void => {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('prayer_times_cache_')) localStorage.removeItem(key);
     }
+  } catch {
+    // storage unavailable: nothing to clean
   }
-
-  set(key: string, data: PrayerTimesData): void {
-    try {
-      localStorage.setItem(this.prefix + key, JSON.stringify({ data, cachedAt: Date.now() }));
-    } catch {
-      // storage full / unavailable: fail silently, next fetch will retry
-    }
-  }
-}
-
-export class AladhanPrayerTimesProvider {
-  private baseUrl = 'https://api.aladhan.com/v1';
-  private cache = new PrayerTimesCache();
-
-  async getPrayerTimes(
-    latitude: number,
-    longitude: number,
-    methodKey: PrayerMethodKey = DEFAULT_METHOD,
-    dateKey?: string,
-  ): Promise<PrayerTimesData> {
-    const method = findPrayerMethod(methodKey);
-    const requestedDateKey = dateKey ?? formatDateKey(new Date());
-
-    const fetchFor = async (key: string): Promise<PrayerTimesData> => {
-      const cacheKey = `timings_${latitude.toFixed(4)},${longitude.toFixed(4)}_${key}_m${method.key}`;
-      const cached = this.cache.get(cacheKey);
-      if (cached) return cached;
-
-      const url = `${this.baseUrl}/timings/${key}?latitude=${latitude}&longitude=${longitude}&method=${method.aladhanId}`;
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`Aladhan API error: ${res.status}`);
-      }
-      const json = await res.json();
-      const data = json.data;
-
-      const safety = method.safetyMinutes ?? {};
-      const basePrayers: PrayerTime[] = [
-        { id: 'fajr', nameAr: 'الفجر', nameEn: 'Fajr', time: data.timings.Fajr },
-        { id: 'sunrise', nameAr: 'الشروق', nameEn: 'Sunrise', time: data.timings.Sunrise },
-        { id: 'dhuhr', nameAr: 'الظهر', nameEn: 'Dhuhr', time: data.timings.Dhuhr },
-        { id: 'asr', nameAr: 'العصر', nameEn: 'Asr', time: data.timings.Asr },
-        { id: 'maghrib', nameAr: 'المغرب', nameEn: 'Maghrib', time: data.timings.Maghrib },
-        { id: 'isha', nameAr: 'العشاء', nameEn: 'Isha', time: data.timings.Isha },
-      ];
-      const prayers: PrayerTime[] = basePrayers.map((prayer) => ({
-        ...prayer,
-        time: applyMinuteOffset(prayer.time, safety[prayer.id] ?? 0),
-      }));
-
-      const result: PrayerTimesData = {
-        prayers,
-        dateHijri: `${data.date.hijri.day} ${data.date.hijri.month.ar} ${data.date.hijri.year} هـ`,
-        dateGregorian: `${data.date.gregorian.day}-${data.date.gregorian.month.number}-${data.date.gregorian.year}`,
-        methodName: method.nameAr,
-        qiblaDegrees: typeof data.meta?.qibla === 'number' ? data.meta.qibla : 135.4,
-        timestamp: Date.now(),
-        timezone: typeof data.meta?.timezone === 'string' ? data.meta.timezone : 'UTC',
-        dateKey: key,
-      };
-
-      this.cache.set(cacheKey, result);
-      return result;
-    };
-
-    const result = await fetchFor(requestedDateKey);
-
-    // The API resolves the date in the location's timezone, which can differ
-    // from the device's day near midnight. Re-request the location's own date.
-    if (!dateKey) {
-      const locationDateKey = dateKeyInTimeZone(0, result.timezone);
-      if (locationDateKey !== requestedDateKey) {
-        return fetchFor(locationDateKey);
-      }
-    }
-
-    return result;
-  }
-}
+};
 
 export type LocationPermissionState =
   | 'granted'
@@ -608,26 +533,4 @@ export const getPrayerMoment = (
   };
 };
 
-export class PrayerTimesService {
-  provider = new AladhanPrayerTimesProvider();
-  geolocation = new GeolocationService();
-
-  getPrayerTimes(
-    latitude: number,
-    longitude: number,
-    method?: PrayerMethodKey,
-    dateKey?: string,
-  ): Promise<PrayerTimesData> {
-    return this.provider.getPrayerTimes(latitude, longitude, method, dateKey);
-  }
-
-  getLocation(): Promise<LocationCoords> {
-    return this.geolocation.getCurrentPosition();
-  }
-
-  reverseGeocode(latitude: number, longitude: number): Promise<string> {
-    return this.geolocation.reverseGeocode(latitude, longitude);
-  }
-}
-
-export const prayerTimesService = new PrayerTimesService();
+export const geolocationService = new GeolocationService();

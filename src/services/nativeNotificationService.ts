@@ -6,9 +6,10 @@ import {
 } from '@capacitor/local-notifications';
 import { sourceLine } from './content/attribution';
 import { hadithService } from './HadithService';
-import { buildReminders, dayNumber, SAMPLE_REMINDERS, type Reminder, type ReminderInput } from './reminders';
+import { dayNumber } from './hijri';
+import { buildReminders, SAMPLE_REMINDERS, type Reminder, type ReminderInput } from './reminders';
 import { DEFAULT_NOTIF_PREFS, zonedWallClockToDate, type PrayerTimesData } from './prayerTimesService';
-import type { UserSettings } from '../types';
+import type { ReminderCategory, UserSettings } from '../types';
 
 // Android 8+ locks a channel's sound once it has been created, so a channel
 // that was first created without sound can never be fixed in place. Bump the
@@ -20,8 +21,11 @@ const REMINDER_CHANNEL_ID = 'reminders_v1';
 // Ids from here up are for the settings test buttons; outside the range used by
 // the schedule (dayIndex * 100 + n, roughly 2e6) and within int32.
 const TEST_NOTIFICATION_ID = 2_000_000_000;
-/** How many days ahead notifications are scheduled. */
-export const SCHEDULE_DAYS = 14;
+/**
+ * How many days ahead notifications are scheduled. Android allows an app 500
+ * alarms, and a day of Ramadan can take 15.
+ */
+export const SCHEDULE_DAYS = 30;
 // Adhan audio shipped in android/app/src/main/res/raw. Capacitor strips the
 // extension; missing files fall back to the system notification sound.
 const ANDROID_CHANNEL_SOUND = 'makkah';
@@ -97,8 +101,8 @@ const createReminderChannel = async (): Promise<void> => {
   if (Capacitor.getPlatform() !== 'android') return;
   await LocalNotifications.createChannel({
     id: REMINDER_CHANNEL_ID,
-    name: 'تذكيرات الجمعة ورمضان',
-    description: 'حديث الجمعة والتذكير قبل الصلاة في رمضان',
+    name: 'التذكيرات',
+    description: 'الأذكار، وحديث الجمعة، والتذكير قبل الصلاة في رمضان',
     importance: 3,
     visibility: 1,
     vibration: true,
@@ -107,7 +111,7 @@ const createReminderChannel = async (): Promise<void> => {
 
 export interface ScheduleInput {
   /**
-   * Timetables for consecutive days starting today, each fetched separately
+   * Timetables for consecutive days starting today, each calculated
    * for its own date so times do not drift day to day.
    */
   days: PrayerTimesData[];
@@ -146,19 +150,23 @@ const buildAdhanNotifications = (input: ScheduleInput): LocalNotification[] => {
   return list;
 };
 
-/** The hadith whole, as published, with its grade, takhrij and source. */
+/** A hadith is shown whole, as published, with its grade, takhrij and source. */
 const toNotification = async (r: Reminder): Promise<LocalNotification> => {
+  const notification: LocalNotification = {
+    id: r.id,
+    title: r.title,
+    body: r.body,
+    schedule: { at: r.at, allowWhileIdle: true },
+    channelId: REMINDER_CHANNEL_ID,
+    extra: { hadithId: r.hadithId, category: r.category },
+  };
+  if (!r.hadithId) return notification;
   const hadith = await hadithService.getById(r.hadithId, 'ar');
   if (!hadith) throw new Error(`Hadith ${r.hadithId} is not bundled`);
   const { text, attribution } = hadith;
   return {
-    id: r.id,
-    title: r.title,
-    body: r.body,
+    ...notification,
     largeBody: `${text.hadeeth}\n\n${text.grade}، ${text.takhrij}\n${sourceLine(attribution, 'ar')}`,
-    schedule: { at: r.at, allowWhileIdle: true },
-    channelId: REMINDER_CHANNEL_ID,
-    extra: { hadithId: r.hadithId },
   };
 };
 
@@ -183,7 +191,7 @@ const replaceSchedule = async (input: ScheduleInput): Promise<void> => {
   if (notifications.length > 0) await LocalNotifications.schedule({ notifications });
 };
 
-/** One Friday and one Ramadan reminder, a minute from now. False when not permitted. */
+/** One reminder of each kind, a minute from now. False when not permitted. */
 export const scheduleSampleReminders = async (): Promise<boolean> => {
   if (!isNativePlatform()) return false;
   if (!(await ensureNativeNotificationPermission())) return false;
@@ -197,11 +205,13 @@ export const scheduleSampleReminders = async (): Promise<boolean> => {
   return true;
 };
 
-/** Calls back with the hadith of a tapped reminder, also when the tap started the app. */
-export const onReminderTap = (open: (hadithId: string) => void): Promise<PluginListenerHandle> =>
+/** Calls back with what a tapped reminder is about, also when the tap started the app. */
+export const onReminderTap = (
+  open: (target: { hadithId?: string; category?: ReminderCategory }) => void
+): Promise<PluginListenerHandle> =>
   LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
-    const id: unknown = notification.extra?.hadithId;
-    if (typeof id === 'string') open(id);
+    const { hadithId, category } = notification.extra ?? {};
+    if (hadithId || category) open({ hadithId, category });
   });
 
 /**
