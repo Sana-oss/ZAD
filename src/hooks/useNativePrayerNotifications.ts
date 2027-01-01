@@ -1,8 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { App } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useApp } from '../context/AppContext';
 import { DEFAULT_LOCATION, dateKeyInTimeZone, getPrayerTimes } from '../services/prayerTimesService';
+import { isFinished } from '../services/khatma';
+import { useOpenPortion } from './useOpenPortion';
 import { REMINDER_CATEGORIES } from '../services/reminders';
 import {
   cancelNotifications,
@@ -27,7 +29,10 @@ export const useNativePrayerNotifications = (): void => {
   const { fridayReminder: friday, ramadanReminders: ramadan, ramadanShift: shift, adhkarReminders: adhkar } = settings;
   // As one string, so that finishing other adhkar schedules nothing anew.
   const doneToday = REMINDER_CATEGORIES.filter((c) => settings.adhkarCompletedToday[c]).join();
-  const enabled = isNativePlatform() && (prayers || friday || ramadan || REMINDER_CATEGORIES.some((c) => adhkar[c].on));
+  const khatmaTime =
+    settings.khatma && !isFinished(settings.khatma) && settings.khatmaReminder.on ? settings.khatmaReminder.time : null;
+  const khatmaDoneDay = settings.khatma?.done?.day;
+  const enabled = isNativePlatform() && (khatmaTime !== null || prayers || friday || ramadan || REMINDER_CATEGORIES.some((c) => adhkar[c].on));
   const prefs = settings.prayerNotificationPrefs;
 
   useEffect(() => {
@@ -46,7 +51,8 @@ export const useNativePrayerNotifications = (): void => {
           day: settings.adhkarDay ?? '',
           categories: REMINDER_CATEGORIES.filter((c) => doneToday.split(',').includes(c)),
         };
-        await syncNotifications({ days, prayers, prefs, reminders: { friday, ramadan, shift, adhkar, done } });
+        const khatma = khatmaTime ? { time: khatmaTime, doneDay: khatmaDoneDay } : null;
+        await syncNotifications({ days, prayers, prefs, reminders: { friday, ramadan, shift, adhkar, done, khatma } });
       } catch (err) {
         console.error('Could not schedule the notifications:', err);
       }
@@ -68,12 +74,17 @@ export const useNativePrayerNotifications = (): void => {
     return () => {
       void resumeHandle?.remove();
     };
-  }, [location, method, enabled, prayers, prefs, friday, ramadan, shift, adhkar, doneToday, settings.adhkarDay]);
+  }, [location, method, enabled, prayers, prefs, friday, ramadan, shift, adhkar, doneToday, settings.adhkarDay, khatmaTime, khatmaDoneDay]);
 
-  // Tapping a reminder opens its hadith or adhkar.
+  const open = useOpenPortion();
+  const openPortion = useRef(open);
+  openPortion.current = open;
+
+  // Tapping a reminder opens what it is about.
   useEffect(() => {
     if (!isNativePlatform()) return;
-    const handle = onReminderTap(({ hadithId, category }) => {
+    const handle = onReminderTap(({ hadithId, category, khatma }) => {
+      if (khatma) return openPortion.current();
       if (category) setActiveCategory(category);
       else if (hadithId) setOpenHadithId(hadithId);
       setActiveTab(category ? 'adhkar' : 'hadith');

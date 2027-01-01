@@ -1,3 +1,5 @@
+import type { Khatma } from './services/khatma';
+
 export type DhikrCategory =
   | 'morning'
   | 'evening'
@@ -189,6 +191,9 @@ export interface UserSettings {
     verseNumber: number;
     progressPercentage: number;
   } | null;
+  khatma?: Khatma | null;
+  /** Android app only: a daily reminder of its portion at 'HH:MM'. */
+  khatmaReminder: { on: boolean; time: string };
   quranViewMode: 'surah' | 'juz' | 'page';
   quranTheme?: 'white' | 'cream';
   quranFontPercent?: number;

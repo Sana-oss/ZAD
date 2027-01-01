@@ -4,6 +4,7 @@ import type { ReminderCategory } from '../types';
 import { REMINDER_CATEGORIES } from '../services/reminders';
 import { ensureNativeNotificationPermission, scheduleSampleReminders } from '../services/nativeNotificationService';
 import { Row, Segmented, Switch } from './Controls';
+import { KhatmaReminder, TimedReminder } from './TimedReminder';
 import { TryRow } from './TryRow';
 
 const ADHKAR_NAMES: Record<ReminderCategory, { ar: string; en: string }> = {
@@ -12,7 +13,7 @@ const ADHKAR_NAMES: Record<ReminderCategory, { ar: string; en: string }> = {
   sleep: { ar: 'أذكار النوم', en: 'Sleep adhkar' },
 };
 
-/** Adhkar, Friday and Ramadan reminders. Android app only: a closed website cannot notify. */
+/** Adhkar, khatma, Friday and Ramadan reminders. Android app only: a closed website cannot notify. */
 export const ReminderSettings: React.FC = () => {
   const { settings, updateSettings } = useApp();
   const isAr = settings.language === 'ar';
@@ -51,32 +52,17 @@ export const ReminderSettings: React.FC = () => {
     <>
       {REMINDER_CATEGORIES.map((category) => {
         const name = ADHKAR_NAMES[category][isAr ? 'ar' : 'en'];
-        const { on, time } = adhkarReminders[category];
         return (
-          <Row key={category} title={name}>
-            <div className="flex shrink-0 items-center gap-3">
-              {on && (
-                <input
-                  type="time"
-                  id={`time-${category}`}
-                  value={time}
-                  onChange={(e) => e.target.value && setAdhkar(category, { time: e.target.value })}
-                  aria-label={isAr ? `وقت تذكير ${name}` : `Time of the ${name} reminder`}
-                  className="rounded-xl bg-surface-muted px-2.5 py-1.5 text-sm font-semibold tabular-nums text-text-primary [&::-webkit-calendar-picker-indicator]:hidden"
-                />
-              )}
-              <Switch
-                id={`switch-adhkar-${category}`}
-                label={name}
-                on={on}
-                onChange={async (next) =>
-                  setAdhkar(category, { on: next && (await ensureNativeNotificationPermission()) })
-                }
-              />
-            </div>
-          </Row>
+          <TimedReminder
+            key={category}
+            id={`adhkar-${category}`}
+            name={name}
+            value={adhkarReminders[category]}
+            onChange={(change) => setAdhkar(category, change)}
+          />
         );
       })}
+      {settings.khatma && <KhatmaReminder />}
       <Row title={friday} note={isAr ? 'حديث كل جمعة الساعة 9 صباحًا' : 'A hadith every Friday at 9 am'}>
         <Switch id="switch-friday" label={friday} on={settings.fridayReminder} onChange={(on) => toggle('fridayReminder', on)} />
       </Row>

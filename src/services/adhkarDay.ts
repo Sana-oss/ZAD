@@ -14,8 +14,12 @@ export const adhkarDay = (now = new Date()): string => {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 };
 
-const daysBetween = (from: string, to: string): number =>
+export const daysBetween = (from: string, to: string): number =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+
+/** The day `days` after a YYYY-MM-DD one. */
+export const addDays = (day: string, days: number): string =>
+  new Date(Date.parse(day) + days * 86400000).toISOString().slice(0, 10);
 
 /** The streak once every daily dhikr of `day` is done. */
 export const extendStreak = (streak: Streak, day: string): Streak => {
