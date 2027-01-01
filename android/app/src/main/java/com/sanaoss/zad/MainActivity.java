@@ -1,5 +1,6 @@
 package com.sanaoss.zad;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -8,6 +9,8 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -26,12 +29,22 @@ import com.getcapacitor.WebViewListener;
  */
 public class MainActivity extends BridgeActivity {
 
+    /** Intent extra: the part of the widget that was tapped. */
+    static final String EXTRA_TAPPED = "zad_widget_tapped";
+
+    /** Written on the main thread, taken by the page on its own. */
+    private final AtomicReference<String> tapped = new AtomicReference<>("");
+
     private int insetTopCss = 0;
     private int insetBottomCss = 0;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Not when Android restores the app or opens it from the recent apps.
+        boolean fromRecents = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (savedInstanceState == null && !fromRecents) rememberTap(getIntent());
 
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
@@ -69,6 +82,7 @@ public class MainActivity extends BridgeActivity {
 
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().addJavascriptInterface(new SystemBarsBridge(), "ZadSystemBars");
+            getBridge().getWebView().addJavascriptInterface(new WidgetBridge(), "ZadWidget");
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
                 public void onPageLoaded(WebView webView) {
@@ -76,6 +90,21 @@ public class MainActivity extends BridgeActivity {
                 }
             });
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (!rememberTap(intent) || getBridge() == null || getBridge().getWebView() == null) return;
+        final WebView webView = getBridge().getWebView();
+        webView.post(() -> webView.evaluateJavascript("window.dispatchEvent(new Event('zad-widget-tap'))", null));
+    }
+
+    private boolean rememberTap(Intent intent) {
+        String part = intent.getStringExtra(EXTRA_TAPPED);
+        if (part == null) return false;
+        tapped.set(part);
+        return true;
     }
 
     private void pushInsetsToPage() {
@@ -101,6 +130,29 @@ public class MainActivity extends BridgeActivity {
                 controller.setAppearanceLightStatusBars(false);
                 controller.setAppearanceLightNavigationBars(!dark);
             });
+        }
+    }
+
+    /** window.ZadWidget of the web app, see src/vite-env.d.ts. */
+    private class WidgetBridge {
+        @JavascriptInterface
+        public void save(String json) {
+            PrayerWidget.save(getApplicationContext(), json);
+        }
+
+        @JavascriptInterface
+        public boolean canPin() {
+            return PrayerWidget.canPin(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void pin() {
+            runOnUiThread(() -> PrayerWidget.pin(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public String takeTapped() {
+            return tapped.getAndSet("");
         }
     }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">مواقيت الصلاة</string>
+    <string name="widget_description">الصلاة القادمة، وورد اليوم من ختمتك</string>
+    <string name="widget_empty">افتح زاد لعرض المواقيت</string>
+</resources>

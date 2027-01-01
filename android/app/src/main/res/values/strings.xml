@@ -4,4 +4,7 @@
     <string name="title_activity_main">ZAD</string>
     <string name="package_name">com.sanaoss.zad</string>
     <string name="custom_url_scheme">com.sanaoss.zad</string>
+    <string name="widget_name">Prayer times</string>
+    <string name="widget_description">The next prayer, and today\'s portion of your khatma</string>
+    <string name="widget_empty">Open ZAD to show the prayer times</string>
 </resources>

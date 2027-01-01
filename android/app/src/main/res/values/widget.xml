@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colours of the page header, see src/index.css. -->
+<resources>
+    <dimen name="widget_radius">24dp</dimen>
+    <color name="widget_top">#2F4F37</color>
+    <color name="widget_bottom">#213A29</color>
+    <color name="widget_ivory">#F4EEDF</color>
+    <color name="widget_text">#FFFFFF</color>
+    <color name="widget_text_dim">#BFFFFFFF</color>
+    <color name="widget_gold">#E0A83A</color>
+</resources>
