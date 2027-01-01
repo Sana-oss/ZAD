@@ -8,6 +8,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -28,13 +30,10 @@ public class PrayerWidget extends AppWidgetProvider {
     private static final String KEY_DATA = "data";
 
     /** Heights in dp the layouts need, as measured in PrayerWidgetTest. */
-    private static final int SQUARE = 136;
-    private static final int FULL = 132;
-    private static final int FULL_WITH_KHATMA = 172;
+    private static final int SQUARE = 128;
+    private static final int FULL = 150;
+    private static final int FULL_WITH_KHATMA = 180;
 
-    private static final int[] CELLS = {
-        R.id.widget_cell_0, R.id.widget_cell_1, R.id.widget_cell_2, R.id.widget_cell_3, R.id.widget_cell_4
-    };
     private static final int[] CELL_NAMES = {
         R.id.widget_cell_name_0, R.id.widget_cell_name_1, R.id.widget_cell_name_2, R.id.widget_cell_name_3, R.id.widget_cell_name_4
     };
@@ -89,11 +88,7 @@ public class PrayerWidget extends AppWidgetProvider {
         long now = System.currentTimeMillis();
         WidgetState state = load(context, now);
         for (int id : ids) {
-            Bundle options = manager.getAppWidgetOptions(id);
-            // Held upright, a widget is as wide as its minimum and as high as its maximum.
-            int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
-            int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-            manager.updateAppWidget(id, render(context, state, width, height, now));
+            manager.updateAppWidget(id, render(context, state, manager.getAppWidgetOptions(id), now));
         }
         if (state != null && state.changesAt > 0) updateAt(context, state.changesAt);
     }
@@ -109,6 +104,17 @@ public class PrayerWidget extends AppWidgetProvider {
         }
     }
 
+    private static RemoteViews render(Context context, WidgetState state, Bundle options, long now) {
+        int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        int maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH);
+        int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+        int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        // Held upright, a widget is as wide as its minimum and as high as its maximum.
+        RemoteViews upright = render(context, state, minWidth, maxHeight, now);
+        if (minWidth == maxWidth && minHeight == maxHeight) return upright;
+        return new RemoteViews(render(context, state, maxWidth, minHeight, now), upright);
+    }
+
     /** `width` and `height` in dp, 0 when the launcher does not tell. */
     static RemoteViews render(Context context, WidgetState state, int width, int height, long now) {
         if (state == null || state.message != null) {
@@ -117,56 +123,71 @@ public class PrayerWidget extends AppWidgetProvider {
             views.setOnClickPendingIntent(android.R.id.background, openIntent(context, null));
             return views;
         }
+        if (width <= 0) width = 320;
+        if (height <= 0) height = FULL_WITH_KHATMA;
 
         // Larger letters need a larger widget.
         float scale = Math.max(1f, context.getResources().getConfiguration().fontScale);
-        float w = (width > 0 ? width : 250) / scale;
-        float h = (height > 0 ? height : FULL) / scale;
+        float w = width / scale;
+        float h = height / scale;
         boolean wide = w >= 230;
         int layout = h < (wide ? FULL : SQUARE) ? R.layout.widget_strip : wide ? R.layout.widget_full : R.layout.widget_square;
-
+        boolean full = layout == R.layout.widget_full;
+        boolean strip = layout == R.layout.widget_strip;
+        boolean khatma = full && !state.khatma.isEmpty() && h >= FULL_WITH_KHATMA;
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
+        WidgetPainter painter = new WidgetPainter(context);
+        Bitmap name = painter.text(state.names[state.next], strip ? 20 : full ? 28 : 26, true, Color.WHITE, true);
+        // On one line there may be no room for both, and the name matters more.
+        float beside = (width - name.getWidth() / context.getResources().getDisplayMetrics().density - 40) / scale;
+        boolean countdown = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+            && (!strip || beside >= (state.nextAt - now >= 10 * 3600000 ? 80 : 70));
         views.setInt(android.R.id.background, "setLayoutDirection", state.rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         views.setOnClickPendingIntent(android.R.id.background, openIntent(context, null));
-        String time = state.times[state.next] + " " + state.suffix;
-        views.setTextViewText(R.id.widget_name, state.names[state.next]);
 
-        // Too narrow for both, the name matters more.
-        boolean countdown = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && (layout != R.layout.widget_strip || w >= 165);
+        float ground = strip ? 7 : full ? (khatma ? 81 : 52) * scale : 20;
+        float horizon = height - ground;
+        float town = strip ? 0.5f : full ? Math.min(1.1f, horizon / 105) : Math.min(0.9f, horizon / 165);
+        float orb = strip ? (w >= 230 ? 0.42f : -1) : full ? 0.25f : 0.3f;
+        float minaret = strip ? -1 : full ? 0.43f : 0.14f;
+        views.setImageViewBitmap(R.id.widget_sky, painter.sky(state.next, width, height, ground, town, orb, minaret, state.rtl));
+
+        String time = state.times[state.next] + " " + state.suffix;
+        if (!state.city.isEmpty() && wide) time += state.rtl ? "، " + state.city : ", " + state.city;
+        views.setImageViewBitmap(R.id.widget_name, name);
+        views.setContentDescription(R.id.widget_name, state.names[state.next]);
+        setText(views, painter, R.id.widget_time, time, strip ? 12 : 14, false, Color.WHITE, true);
+
         if (countdown && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             views.setChronometerCountDown(R.id.widget_countdown, true);
             views.setChronometer(R.id.widget_countdown, SystemClock.elapsedRealtime() + state.nextAt - now, null, true);
         } else {
             views.setViewVisibility(R.id.widget_countdown, View.GONE);
         }
+        if (!full) return views;
 
-        if (layout == R.layout.widget_square) {
-            views.setTextViewText(R.id.widget_city, state.city);
-            views.setTextViewText(R.id.widget_time, time);
-            return views;
+        if (countdown) {
+            setText(views, painter, R.id.widget_left, state.left, 14, false, Color.WHITE, true);
+        } else {
+            views.setViewVisibility(R.id.widget_left, View.GONE);
         }
-        views.setTextViewText(R.id.widget_time, state.city.isEmpty() || !wide ? time : time + " · " + state.city);
-        if (layout == R.layout.widget_strip) return views;
-
-        views.setTextViewText(R.id.widget_left, state.left);
-        if (!countdown) views.setViewVisibility(R.id.widget_left, View.GONE);
-        int text = context.getResources().getColor(R.color.widget_text);
-        int dim = context.getResources().getColor(R.color.widget_text_dim);
-        int green = context.getResources().getColor(R.color.widget_top);
-        for (int i = 0; i < CELLS.length; i++) {
+        for (int i = 0; i < CELL_NAMES.length; i++) {
             boolean next = i == state.next;
-            views.setTextViewText(CELL_NAMES[i], state.names[i]);
-            views.setTextViewText(CELL_TIMES[i], state.times[i]);
-            views.setInt(CELLS[i], "setBackgroundResource", next ? R.drawable.widget_next : 0);
-            views.setTextColor(CELL_NAMES[i], next ? green : dim);
-            views.setTextColor(CELL_TIMES[i], next ? green : i < state.next ? dim : text);
+            int color = next ? Color.WHITE : i < state.next ? 0x99FFFFFF : 0xCCFFFFFF;
+            setText(views, painter, CELL_NAMES[i], state.names[i], w < 290 ? 10 : 12, next, color, false);
+            setText(views, painter, CELL_TIMES[i], state.times[i], 15, next, color, false);
         }
-
-        boolean khatma = !state.khatma.isEmpty() && h >= FULL_WITH_KHATMA;
         views.setViewVisibility(R.id.widget_khatma, khatma ? View.VISIBLE : View.GONE);
-        views.setTextViewText(R.id.widget_khatma, state.khatma);
-        views.setOnClickPendingIntent(R.id.widget_khatma, openIntent(context, "khatma"));
+        if (khatma) {
+            setText(views, painter, R.id.widget_khatma, state.khatma, 12, false, Color.WHITE, false);
+            views.setOnClickPendingIntent(R.id.widget_khatma, openIntent(context, "khatma"));
+        }
         return views;
+    }
+
+    private static void setText(RemoteViews views, WidgetPainter painter, int id, String text, float size, boolean bold, int color, boolean shadow) {
+        views.setImageViewBitmap(id, painter.text(text, size, bold, color, shadow));
+        views.setContentDescription(id, text);
     }
 
     private static void updateAt(Context context, long at) {

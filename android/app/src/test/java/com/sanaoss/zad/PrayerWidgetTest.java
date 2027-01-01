@@ -13,8 +13,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -52,11 +54,15 @@ public class PrayerWidgetTest {
 
     /** As the launcher shows it; also saved as an image to look at. */
     private View show(String name, WidgetState state, int width, int height) throws Exception {
+        return show(name, state, width, height, NOW);
+    }
+
+    private View show(String name, WidgetState state, int width, int height, long now) throws Exception {
         float density = context.getResources().getDisplayMetrics().density;
         int w = Math.round(width * density);
         int h = Math.round(height * density);
         FrameLayout host = new FrameLayout(context);
-        host.addView(PrayerWidget.render(context, state, width, height, NOW).apply(context, host));
+        host.addView(PrayerWidget.render(context, state, width, height, now).apply(context, host));
         host.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
         host.layout(0, 0, w, h);
         Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
@@ -77,6 +83,11 @@ public class PrayerWidgetTest {
             assertTrue(text.getText() + " is cut off", text.getLayout().getEllipsisCount(0) == 0);
             assertTrue(text.getText() + " is too low", text.getHeight() >= text.getLayout().getHeight());
         }
+        if (view instanceof ImageView && view.getId() != R.id.widget_sky) {
+            Drawable image = ((ImageView) view).getDrawable();
+            assertTrue(view.getContentDescription() + " is made smaller", view.getWidth() >= image.getIntrinsicWidth()
+                && view.getHeight() >= image.getIntrinsicHeight());
+        }
         if (view instanceof android.view.ViewGroup) {
             android.view.ViewGroup group = (android.view.ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
@@ -89,12 +100,13 @@ public class PrayerWidgetTest {
     }
 
     private static String text(View view, int id) {
-        return ((TextView) view.findViewById(id)).getText().toString();
+        View found = view.findViewById(id);
+        return (found instanceof TextView ? ((TextView) found).getText() : found.getContentDescription()).toString();
     }
 
     @Test
     public void showsTheNextPrayerAtEverySize() throws Exception {
-        int[][] sizes = { { 380, 210 }, { 340, 172 }, { 340, 160 }, { 250, 132 }, { 180, 180 }, { 130, 136 }, { 340, 70 }, { 165, 60 } };
+        int[][] sizes = { { 380, 210 }, { 340, 180 }, { 340, 160 }, { 250, 150 }, { 180, 180 }, { 130, 128 }, { 340, 70 }, { 200, 60 }, { 165, 60 } };
         for (String language : new String[] { "ar", "en" }) {
             WidgetState state = new WidgetState(data(language), NOW);
             for (int[] size : sizes) {
@@ -106,7 +118,7 @@ public class PrayerWidgetTest {
             WidgetState night = new WidgetState(data(language), NOW + 4 * HOUR);
             assertFits(show(language + "-night-110x60", night, 110, 60));
             assertFits(show(language + "-night-165x60", night, 165, 60));
-            assertFits(show(language + "-night-110x136", night, 110, 136));
+            assertFits(show(language + "-night-110x128", night, 110, 128));
         }
     }
 
@@ -114,8 +126,18 @@ public class PrayerWidgetTest {
     @Config(fontScale = 1.3f)
     public void fitsLargeLetters() throws Exception {
         WidgetState state = new WidgetState(data("ar"), NOW);
-        int[][] sizes = { { 380, 224 }, { 340, 172 }, { 180, 190 }, { 340, 90 } };
+        int[][] sizes = { { 380, 234 }, { 340, 190 }, { 180, 190 }, { 340, 90 } };
         for (int[] size : sizes) assertFits(show("large-" + size[0] + "x" + size[1], state, size[0], size[1]));
+    }
+
+    @Test
+    public void showsTheSkyOfEachPrayer() throws Exception {
+        long[] before = { NOW - 11 * HOUR, NOW - 5 * HOUR, NOW - HOUR, NOW, NOW + 2 * HOUR };
+        for (int i = 0; i < 5; i++) {
+            WidgetState state = new WidgetState(data("ar"), before[i]);
+            assertEquals(i, state.next);
+            show("sky-" + i, state, 372, 186, before[i]);
+        }
     }
 
     @Test
