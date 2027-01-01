@@ -154,6 +154,8 @@ export interface AdhanSettings {
   type: 'takbeer' | 'full_adhan' | 'call';
   soundOption: string;
   volume: number;
+  /** At Fajr, the chosen muezzin instead of the adhan of Fajr. */
+  sameAtFajr?: boolean;
 }
 
 export interface QuranBookmark {

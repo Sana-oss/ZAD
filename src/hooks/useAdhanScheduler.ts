@@ -8,7 +8,7 @@ import {
   prayerInstantMs,
 } from '../services/prayerTimesService';
 import { adhanAudioService } from '../services/adhanAudioService';
-import { adhanChoice, QUIET_ALERTS } from '../data/adhanSounds';
+import { adhanChoice, fajrChoice, QUIET_ALERTS } from '../data/adhanSounds';
 import { showAppNotification } from '../services/notify';
 
 /**
@@ -73,7 +73,7 @@ export const useAdhanScheduler = (): void => {
 
         // Sunrise is the end of Fajr, not a prayer: no adhan.
         const isPrayer = prayer.id !== 'sunrise';
-        const adhan = adhanChoice(settings.adhanSettings);
+        const adhan = (prayer.id === 'fajr' ? fajrChoice : adhanChoice)(settings.adhanSettings);
         if (isPrayer) void adhanAudioService.playAtPrayer(adhan);
 
         if ('Notification' in window && Notification.permission === 'granted') {

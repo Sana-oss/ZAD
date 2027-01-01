@@ -1,11 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Square } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ADHAN_TYPES, DEFAULT_ADHAN, MUEZZINS, QUIET_ALERTS, adhanChoice } from '../data/adhanSounds';
+import { ADHAN_TYPES, DEFAULT_ADHAN, FAJR_ADHAN, MUEZZINS, QUIET_ALERTS, adhanChoice } from '../data/adhanSounds';
 import { adhanAudioService } from '../services/adhanAudioService';
 import { isNativePlatform } from '../services/nativeNotificationService';
 import type { AdhanSettings } from '../types';
-import { Segmented } from './Controls';
+import { Row, Segmented, Switch } from './Controls';
+
+const PlayButton: React.FC<{ label: string; playing?: boolean; onPlay: () => void; isAr: boolean }> = ({
+  label,
+  playing,
+  onPlay,
+  isAr,
+}) => (
+  <button
+    onClick={onPlay}
+    aria-label={`${playing ? (isAr ? 'إيقاف' : 'Stop') : isAr ? 'استمع إلى' : 'Listen to'} ${label}`}
+    className="rounded-full p-2.5 text-primary transition-colors hover:bg-primary/10 dark:text-text-primary"
+  >
+    {playing ? <Square className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
+  </button>
+);
 
 /** One choice of a radio group, with a button to listen to it when it has a sound. */
 const SoundOption: React.FC<{
@@ -30,15 +45,7 @@ const SoundOption: React.FC<{
       />
       <span className={checked ? 'font-bold' : ''}>{label}</span>
     </label>
-    {onPlay && (
-      <button
-        onClick={onPlay}
-        aria-label={`${playing ? (isAr ? 'إيقاف' : 'Stop') : isAr ? 'استمع إلى' : 'Listen to'} ${label}`}
-        className="rounded-full p-2.5 text-primary transition-colors hover:bg-primary/10 dark:text-text-primary"
-      >
-        {playing ? <Square className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
-      </button>
-    )}
+    {onPlay && <PlayButton label={label} playing={playing} onPlay={onPlay} isAr={isAr} />}
   </div>
 );
 
@@ -49,6 +56,7 @@ export const AdhanSettingsCard: React.FC = () => {
   const adhan = adhanChoice(settings.adhanSettings);
   const byMuezzin = MUEZZINS.some((m) => m.id === adhan.soundOption);
   const type = ADHAN_TYPES.find((t) => t.id === adhan.type)!;
+  const fajr = isAr ? 'أذان خاص بالفجر' : 'Adhan of Fajr';
   const [playing, setPlaying] = useState<string | null>(null);
 
   const stop = () => {
@@ -161,6 +169,34 @@ export const AdhanSettingsCard: React.FC = () => {
           />
         ))}
       </fieldset>
+
+      {byMuezzin && adhan.type !== 'takbeer' && (
+        <div className="mt-2 border-t border-border-custom/70 pt-1" id="fajr-adhan">
+          <Row
+            title={fajr}
+            note={
+              isAr
+                ? 'فيه «الصلاة خير من النوم»، وهو تسجيل من الدوحة بصوت مؤذن آخر'
+                : 'With “as-salatu khayrun mina-n-nawm”, recorded in Doha by another muezzin'
+            }
+          >
+            <div className="flex shrink-0 items-center gap-1">
+              <PlayButton
+                label={fajr}
+                playing={playing === FAJR_ADHAN}
+                onPlay={() => (playing === FAJR_ADHAN ? stop() : void play({ ...adhan, soundOption: FAJR_ADHAN }))}
+                isAr={isAr}
+              />
+              <Switch
+                id="switch-fajr-adhan"
+                label={fajr}
+                on={!adhan.sameAtFajr}
+                onChange={(on) => updateSettings({ adhanSettings: { ...adhan, sameAtFajr: !on } })}
+              />
+            </div>
+          </Row>
+        </div>
+      )}
 
       <p className="source-text mt-3 text-xs text-text-secondary">
         {isNative

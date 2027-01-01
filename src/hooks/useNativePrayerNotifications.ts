@@ -7,7 +7,7 @@ import { isFinished } from '../services/khatma';
 import { useOpenPortion } from './useOpenPortion';
 import { REMINDER_CATEGORIES } from '../services/reminders';
 import {
-  adhanChannelId,
+  adhanChannelIds,
   cancelNotifications,
   isNativePlatform,
   onReminderTap,
@@ -38,7 +38,7 @@ export const useNativePrayerNotifications = (): void => {
   const prefs = settings.prayerNotificationPrefs;
   const { adhanSettings } = settings;
   // As one string: the volume is for the page only and schedules nothing anew.
-  const adhanChannel = adhanChannelId(adhanSettings);
+  const adhanChannels = Object.values(adhanChannelIds(adhanSettings)).join();
 
   useEffect(() => {
     const run = async (): Promise<void> => {
@@ -79,7 +79,7 @@ export const useNativePrayerNotifications = (): void => {
     return () => {
       void resumeHandle?.remove();
     };
-  }, [location, method, enabled, prayers, prefs, adhanChannel, friday, ramadan, shift, eid, eidShift, adhkar, doneToday, settings.adhkarDay, khatmaTime, khatmaDoneDay]);
+  }, [location, method, enabled, prayers, prefs, adhanChannels, friday, ramadan, shift, eid, eidShift, adhkar, doneToday, settings.adhkarDay, khatmaTime, khatmaDoneDay]);
 
   const open = useOpenPortion();
   const openPortion = useRef(open);
