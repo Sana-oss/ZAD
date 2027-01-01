@@ -1,0 +1,79 @@
+{
+  "rtl": false,
+  "city": "Tripoli",
+  "left": "Left",
+  "expired": "Open ZAD to update the times",
+  "names": [
+    "Fajr",
+    "Dhuhr",
+    "Asr",
+    "Maghrib",
+    "Isha"
+  ],
+  "days": [
+    [
+      {
+        "at": 1802061060000,
+        "time": "6:31",
+        "suffix": "AM"
+      },
+      {
+        "at": 1802085840000,
+        "time": "1:24",
+        "suffix": "PM"
+      },
+      {
+        "at": 1802096580000,
+        "time": "4:23",
+        "suffix": "PM"
+      },
+      {
+        "at": 1802105340000,
+        "time": "6:49",
+        "suffix": "PM"
+      },
+      {
+        "at": 1802110260000,
+        "time": "8:11",
+        "suffix": "PM"
+      }
+    ],
+    [
+      {
+        "at": 1802147400000,
+        "time": "6:30",
+        "suffix": "AM"
+      },
+      {
+        "at": 1802172240000,
+        "time": "1:24",
+        "suffix": "PM"
+      },
+      {
+        "at": 1802183040000,
+        "time": "4:24",
+        "suffix": "PM"
+      },
+      {
+        "at": 1802191800000,
+        "time": "6:50",
+        "suffix": "PM"
+      },
+      {
+        "at": 1802196720000,
+        "time": "8:12",
+        "suffix": "PM"
+      }
+    ]
+  ],
+  "khatma": [
+    {
+      "from": 0,
+      "text": "Today's portion: pages 1 to 31"
+    },
+    {
+      "from": 1802134800000,
+      "text": "Today's portion: pages 1 to 32"
+    }
+  ]
+}

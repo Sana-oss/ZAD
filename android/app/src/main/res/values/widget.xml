@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind a message; the sky is drawn by WidgetPainter. -->
+<resources>
+    <dimen name="widget_radius">24dp</dimen>
+    <color name="widget_top">#2F4F37</color>
+    <color name="widget_bottom">#213A29</color>
+</resources>

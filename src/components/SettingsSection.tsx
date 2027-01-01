@@ -8,6 +8,7 @@ import {
 } from '../services/nativeNotificationService';
 import { Card, Row, Segmented, Switch } from './Controls';
 import { ReminderSettings } from './ReminderSettings';
+import { WidgetCard } from './WidgetCard';
 import { TryRow } from './TryRow';
 import { GetZadSection } from './GetZadSection';
 import { ContentSettingsCard } from './content/ContentSettingsCard';
@@ -105,6 +106,8 @@ export const SettingsSection: React.FC = () => {
             </div>
           ))}
         </Card>
+
+        <WidgetCard />
 
         <Card title={isAr ? 'التنبيهات' : 'Notifications'} id="settings-notif-card">
           <div className="divide-y divide-border-custom/60">

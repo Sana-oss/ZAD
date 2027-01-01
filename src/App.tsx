@@ -17,12 +17,14 @@ import { Footer } from './components/Footer';
 import { AudioPlayer } from './components/AudioPlayer';
 import { PAGE_TITLES } from './data/pageTitles';
 import { useAdhanScheduler } from './hooks/useAdhanScheduler';
+import { useHomeWidget } from './hooks/useHomeWidget';
 import { useNativePrayerNotifications } from './hooks/useNativePrayerNotifications';
 
 const AppContent: React.FC = () => {
   const { activeTab, settings } = useApp();
   useAdhanScheduler();
   useNativePrayerNotifications();
+  useHomeWidget();
 
   // Every tab opens at its top. Instant and before paint: a smooth scroll gets
   // cut short when the new tab's height differs. Runs ahead of the sections'
