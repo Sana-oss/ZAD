@@ -10,21 +10,14 @@ import { HomeSection } from './components/HomeSection';
 import { AdhkarListPage } from './components/AdhkarListPage';
 import { QuranSection } from './components/QuranSection';
 import { HadithSection } from './components/HadithSection';
-import { PremiumQuotesSection } from './components/PremiumQuotesSection';
 import { PrayerSection } from './components/PrayerSection';
 import { SettingsSection } from './components/SettingsSection';
 import { ContentSources } from './components/content/ContentSources';
 import { Footer } from './components/Footer';
 import { AudioPlayer } from './components/AudioPlayer';
+import { PAGE_TITLES } from './data/pageTitles';
 import { useAdhanScheduler } from './hooks/useAdhanScheduler';
 import { useNativePrayerNotifications } from './hooks/useNativePrayerNotifications';
-
-/** Pages that show their title in the header instead of a heading of their own. */
-const PAGE_TITLES: Partial<Record<string, Record<'ar' | 'en', string>>> = {
-  home: { ar: 'زاد', en: 'ZAD' },
-  prayer: { ar: 'مواقيت الصلاة', en: 'Prayer times' },
-  adhkar: { ar: 'الأذكار', en: 'Adhkar' },
-};
 
 const AppContent: React.FC = () => {
   const { activeTab, settings } = useApp();
@@ -47,12 +40,7 @@ const AppContent: React.FC = () => {
       case 'quran':
         return <QuranSection />;
       case 'hadith':
-        return (
-          <>
-            <HadithSection />
-            <PremiumQuotesSection embedded />
-          </>
-        );
+        return <HadithSection />;
       case 'prayer':
         return <PrayerSection />;
       case 'settings':
@@ -69,7 +57,7 @@ const AppContent: React.FC = () => {
       <div>
         <Navigation />
         <main className="relative flex-grow overflow-x-clip" id="main-content">
-          {PAGE_TITLES[activeTab] && <h1 className="sr-only">{PAGE_TITLES[activeTab]![settings.language]}</h1>}
+          <h1 className="sr-only">{PAGE_TITLES[activeTab][settings.language]}</h1>
           {renderActiveSection()}
         </main>
       </div>

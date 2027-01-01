@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { usePageTurn } from '../hooks/usePageTurn';
 import { DHIKR_LIST, CATEGORIES } from '../data/adhkar';
 import { Category, Dhikr, DhikrCategory } from '../types';
 import { DhikrSource } from './content/DhikrSource';
@@ -72,9 +73,6 @@ export const AdhkarListPage: React.FC = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
-  const [touchDelta, setTouchDelta] = useState(0);
-  const [isSwiping, setIsSwiping] = useState(false);
 
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -185,49 +183,20 @@ export const AdhkarListPage: React.FC = () => {
     }
   }, [currentDhikr, dhikrCounts, categoryDhikr, currentIndex, totalInCategory, selectedTab, goToNext, incrementDhikrCount, markCategoryCompleted]);
 
-  // Pages turn as in a book: in Arabic the next one comes from the left.
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
-  };
+  const { touchHandlers, cardStyle } = usePageTurn(goToNext, goToPrev, isAr);
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!touchStart) return;
-    const dx = e.touches[0].clientX - touchStart.x;
-    const dy = e.touches[0].clientY - touchStart.y;
-    const sideways = Math.abs(dx) > Math.abs(dy) * 1.5;
-    setIsSwiping(sideways);
-    setTouchDelta(sideways ? dx : 0);
-  };
-
-  const handleTouchEnd = () => {
-    if (Math.abs(touchDelta) > 50) {
-      if (touchDelta > 0 === isAr) goToNext();
-      else goToPrev();
-    }
-    setTouchStart(null);
-    setTouchDelta(0);
-    setIsSwiping(false);
-  };
-
-  // Keyboard navigation
+  // Count with the keyboard
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') {
-        isAr ? goToNext() : goToPrev();
-      } else if (e.key === 'ArrowRight') {
-        isAr ? goToPrev() : goToNext();
-      } else if (
-        (e.key === ' ' || e.key === 'Enter') &&
-        // A focused button or link handles its own key.
-        !(e.target as HTMLElement).closest('button, a, input, select')
-      ) {
-        e.preventDefault();
-        incrementAndCheck();
-      }
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      // A focused button or link handles its own key.
+      if ((e.target as HTMLElement).closest('button, a, input, select')) return;
+      e.preventDefault();
+      incrementAndCheck();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToNext, goToPrev, incrementAndCheck, isAr]);
+  }, [incrementAndCheck]);
 
   if (!currentDhikr) return null;
 
@@ -335,16 +304,11 @@ export const AdhkarListPage: React.FC = () => {
         <>
           <div
             className="relative mx-auto -mt-8 max-w-3xl px-4 sm:px-6"
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
+            {...touchHandlers}
           >
             <article
               className="rounded-3xl border border-border-custom bg-surface p-5 sm:p-8"
-              style={{
-                transform: isSwiping ? `translateX(${touchDelta * 0.3}px)` : undefined,
-                transition: isSwiping ? 'none' : 'transform 0.3s ease',
-              }}
+              style={cardStyle}
               id="dhikr-card"
             >
               <div className="mb-3 flex items-center justify-between">

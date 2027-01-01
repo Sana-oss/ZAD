@@ -42,3 +42,6 @@ export const ANDROID_APK_URL =
 
 /** Official production web/PWA URL (GitHub Pages). */
 export const WEB_APP_URL = 'https://sana-oss.github.io/ZAD/';
+
+/** Where the installed app finds a newer version: its own download URL names itself. */
+export const LATEST_RELEASE_URL = 'https://github.com/sana-oss/ZAD/releases/latest';

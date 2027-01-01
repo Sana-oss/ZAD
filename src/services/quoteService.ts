@@ -2,8 +2,8 @@
  * Quote Service
  *
  * Fetches quotes from free external APIs (verified alive + CORS-enabled),
- * backed by a rolling localStorage cache, share-count tracking, and short
- * hadiths from HadeethEnc.com, which also serve offline.
+ * backed by a rolling localStorage cache, and short hadiths from
+ * HadeethEnc.com, which also serve offline.
  *
  * Live source chain (2026-08 verified):
  *   1. Stoic Quotes  — https://stoic-quotes.com/api/quote        (CORS: *)
@@ -31,11 +31,6 @@ export interface Quote {
   hadith?: Hadith;
 }
 
-export interface ShareStat {
-  quote: Quote;
-  count: number;
-}
-
 /** Classifies a quote by scripture status so ornamentation stays appropriate. */
 export type ScriptureType = 'quran' | 'hadith' | null;
 
@@ -50,7 +45,6 @@ export function getScriptureType(quote: Quote): ScriptureType {
 
 const CACHE_KEY = 'islamic_quotes_cache';
 const FAVORITES_KEY = 'favorite_quotes';
-const SHARE_STATS_KEY = 'zad_quote_share_stats';
 const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 const FETCH_TIMEOUT = 8000;
 
@@ -360,43 +354,6 @@ class QuoteService {
 
   static setFavorites(ids: string[]): void {
     localStorage.setItem(FAVORITES_KEY, JSON.stringify(ids));
-  }
-
-  // ---------- Share tracking ----------
-
-  static getShareStats(): ShareStat[] {
-    try {
-      const raw = localStorage.getItem(SHARE_STATS_KEY);
-      if (!raw) return [];
-      const stats = Object.values(JSON.parse(raw) as Record<string, ShareStat>);
-      return stats
-        .filter(
-          (s) =>
-            !isLegacyHadithId(s.quote.id) &&
-            getScriptureType(s.quote) !== 'quran' &&
-            QuoteService.isFaithAppropriate(s.quote)
-        )
-        .sort((a, b) => b.count - a.count);
-    } catch {
-      return [];
-    }
-  }
-
-  static trackShare(quote: Quote): void {
-    // A stored copy of a hadith would go stale when its version changes.
-    if (quote.hadith) return;
-    try {
-      const raw = localStorage.getItem(SHARE_STATS_KEY);
-      const stats = raw ? (JSON.parse(raw) as Record<string, ShareStat>) : {};
-      const existing = stats[quote.id];
-      stats[quote.id] = {
-        quote,
-        count: (existing?.count || 0) + 1,
-      };
-      localStorage.setItem(SHARE_STATS_KEY, JSON.stringify(stats));
-    } catch (error) {
-      console.error('Failed to track share:', error);
-    }
   }
 
   private static hashCode(text: string): number {

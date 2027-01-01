@@ -148,6 +148,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Android shell: keep status/navigation bar icon colours readable.
     window.ZadSystemBars?.setDark(settings.theme === 'dark');
 
+    // Every size in the app is relative to this one. The Mushaf has its own.
+    root.style.fontSize = { small: '93.75%', medium: '', large: '112.5%' }[settings.fontSize] ?? '';
+
     // Apply font-family
     if (settings.fontFamily === 'tajawal') {
       root.style.setProperty('--font-family-arabic', '"Tajawal", sans-serif');

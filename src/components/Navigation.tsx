@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Sun, Moon, Search, BookOpen, Compass, Settings, Home, Book } from 'lucide-react';
+import { PAGE_TITLES } from '../data/pageTitles';
 import { ZadMark } from './ZadMark';
 
 export const Navigation: React.FC = () => {
@@ -19,12 +20,8 @@ export const Navigation: React.FC = () => {
 
   const isAr = settings.language === 'ar';
 
-  /** Pages without a large title of their own are named in the header. */
-  const title = {
-    home: isAr ? 'السلام عليكم' : 'As-salamu alaykum',
-    prayer: isAr ? 'مواقيت الصلاة' : 'Prayer times',
-    adhkar: isAr ? 'الأذكار' : 'Adhkar',
-  }[activeTab as string];
+  const title =
+    activeTab === 'home' ? (isAr ? 'السلام عليكم' : 'As-salamu alaykum') : PAGE_TITLES[activeTab][settings.language];
 
   const today = new Date();
   const locale = isAr ? 'ar' : 'en';
@@ -60,19 +57,10 @@ export const Navigation: React.FC = () => {
                 <ZadMark className="h-7 w-7" />
               </div>
               <div className="arabic-text flex flex-col items-start" id="brand-text">
-                {title ? (
-                  <>
-                    <span className="text-base font-bold leading-snug">{title}</span>
-                    <span className="text-xs leading-snug text-white/75" id="hijri-date-header">
-                      {weekday}{isAr ? '، ' : ', '}{hijriDate}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-base font-bold leading-snug">{isAr ? 'زاد' : 'ZAD'}</span>
-                    <span className="text-xs leading-snug text-white/75">زاد المعرفة</span>
-                  </>
-                )}
+                <span className="text-base font-bold leading-snug">{title}</span>
+                <span className="text-xs leading-snug text-white/75" id="hijri-date-header">
+                  {weekday}{isAr ? '، ' : ', '}{hijriDate}
+                </span>
               </div>
             </button>
 

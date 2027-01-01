@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { ADHAN_SOUND_OPTIONS, ADHAN_TYPES, AdhanSound } from '../data/adhanSounds';
 import { adhanAudioService } from '../services/adhanAudioService';
 import { AdhanSettings } from '../types';
+import { Segmented } from './Controls';
 
 const DEFAULT_ADHAN: AdhanSettings = { type: 'full_adhan', soundOption: 'makkah', volume: 80 };
 const PREVIEW_MS = 30000;
@@ -112,27 +113,14 @@ export const AdhanSettingsCard: React.FC = () => {
         {isAr ? 'صوت الأذان' : 'Adhan sound'}
       </h2>
 
-      <div
-        className="mb-5 flex rounded-xl bg-surface-muted p-1"
-        role="group"
-        aria-label={isAr ? 'نوع الأذان' : 'Kind of adhan'}
-        id="adhan-type-tabs"
-      >
-        {ADHAN_TYPES.map((type) => (
-          <button
-            key={type.id}
-            onClick={() => update({ type: type.id })}
-            aria-pressed={adhan.type === type.id}
-            className={`source-text flex-1 rounded-lg px-2 py-1.5 text-xs transition-colors ${
-              adhan.type === type.id
-                ? 'bg-surface font-bold text-primary shadow-sm dark:text-white'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-            id={`tab-${type.id}`}
-          >
-            {isAr ? type.labelAr : type.labelEn}
-          </button>
-        ))}
+      <div className="mb-5">
+        <Segmented
+          id="adhan-type-tabs"
+          label={isAr ? 'نوع الأذان' : 'Kind of adhan'}
+          options={ADHAN_TYPES.map((t) => ({ value: t.id, label: isAr ? t.labelAr : t.labelEn }))}
+          value={adhan.type}
+          onChange={(type) => update({ type })}
+        />
       </div>
 
       <label className="source-text mb-3 block text-sm text-text-primary" id="volume-control">
