@@ -1,12 +1,14 @@
 /**
- * Friday and Ramadan reminders: what to say and when. Pure calculation; the
+ * Friday, Ramadan and adhkar reminders: what to say and when. Pure calculation; the
  * scheduling itself is in nativeNotificationService.
  *
  * Only hadith ids are kept here. The texts come from the bundled HadeethEnc
  * files; the short phrases are the app's own and are never shown as hadith.
  */
-import type { PrayerTime } from '../types';
-import { zonedWallClockToDate, type PrayerTimesData } from './prayerTimesService';
+import type { PrayerTime, ReminderCategory, UserSettings } from '../types';
+import { adhkarDay } from './adhkarDay';
+import { dayNumber, ramadanDay } from './hijri';
+import { deviceTimeZone, zonedWallClockToDate, type PrayerTimesData } from './prayerTimesService';
 
 export interface Reminder {
   id: number;
@@ -14,7 +16,9 @@ export interface Reminder {
   title: string;
   body: string;
   /** HadeethEnc id, shown in full when the notification is expanded. */
-  hadithId: string;
+  hadithId?: string;
+  /** The adhkar to open instead. */
+  category?: ReminderCategory;
 }
 
 export interface ReminderInput {
@@ -23,6 +27,9 @@ export interface ReminderInput {
   ramadan: boolean;
   /** Days the local sighting starts Ramadan after (+) or before (-) Umm al-Qura. */
   shift: number;
+  adhkar: UserSettings['adhkarReminders'];
+  /** Adhkar already finished on `day` (see adhkarDay.ts), which need no reminder. */
+  done: { day: string; categories: ReminderCategory[] };
 }
 
 type ReminderPrayer = Exclude<PrayerTime['id'], 'sunrise'>;
@@ -49,29 +56,19 @@ const ramadanText = (prayer: ReminderPrayer, nameAr: string) => ({
   body: PHRASES[prayer] ?? 'استعد للصلاة',
 });
 
+export const REMINDER_CATEGORIES: ReminderCategory[] = ['morning', 'evening', 'sleep'];
+const ADHKAR_TEXT: Record<ReminderCategory, { title: string; body: string }> = {
+  morning: { title: 'أذكار الصباح', body: 'حان وقت أذكار الصباح' },
+  evening: { title: 'أذكار المساء', body: 'حان وقت أذكار المساء' },
+  sleep: { title: 'أذكار النوم', body: 'اقرأ أذكار النوم قبل أن تنام' },
+};
+
 /** One of each kind, for the settings test button. */
-export const SAMPLE_REMINDERS: Pick<Reminder, 'title' | 'body' | 'hadithId'>[] = [
+export const SAMPLE_REMINDERS: Pick<Reminder, 'title' | 'body' | 'hadithId' | 'category'>[] = [
   { ...fridayText, hadithId: FRIDAY_HADITHS[0] },
   { ...ramadanText('maghrib', 'المغرب'), hadithId: RAMADAN_HADITHS.maghrib },
+  { ...ADHKAR_TEXT.morning, category: 'morning' },
 ];
-
-/** Days since the epoch of a 'DD-MM-YYYY' calendar date, whatever the timezone. */
-export const dayNumber = (dateKey: string): number => {
-  const [d, m, y] = dateKey.split('-').map(Number);
-  return Date.UTC(y, m - 1, d) / 86400000;
-};
-
-const hijri = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
-// Without that calendar the month numbers would be those of another one.
-const hijriSupported = hijri.resolvedOptions().calendar === 'islamic-umalqura';
-
-/** Day of Ramadan (1-30) on that date, or null outside it. */
-export const ramadanDay = (dateKey: string, shift = 0): number | null => {
-  if (!hijriSupported) return null;
-  const parts = hijri.formatToParts(new Date((dayNumber(dateKey) - shift) * 86400000));
-  const value = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  return value('month') === 9 ? value('day') : null;
-};
 
 const isFriday = (dateKey: string): boolean => new Date(dayNumber(dateKey) * 86400000).getUTCDay() === 5;
 
@@ -92,6 +89,15 @@ export const buildReminders = (input: ReminderInput, now = Date.now()): Reminder
         hadithId: fridayHadith(dateKey),
       });
     }
+
+    REMINDER_CATEGORIES.forEach((category, i) => {
+      const { on, time } = input.adhkar[category];
+      if (!on) return;
+      // The user's own hour, so the phone's clock rather than the location's.
+      const at = zonedWallClockToDate(dateKey, time, deviceTimeZone());
+      if (input.done.categories.includes(category) && adhkarDay(at) === input.done.day) return;
+      list.push({ id: base + 30 + i, at, ...ADHKAR_TEXT[category], category });
+    });
 
     const day = input.ramadan ? ramadanDay(dateKey, input.shift) : null;
     if (day === null) continue;

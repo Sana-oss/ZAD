@@ -37,52 +37,48 @@ export const PrayerSection: React.FC = () => {
             aria-label={isAr ? 'أوقات الصلاة' : 'Prayer times'}
             id="prayer-times-panel"
           >
-            {data && moment ? (
-              <ul className="divide-y divide-border-custom/60" id="prayer-items-list">
-                {data.prayers.map((prayer) => {
-                  const { time, suffix } = convertTo12Hour(prayer.time);
-                  const isNext = prayer.id === moment.next.id;
-                  const on = reminders[prayer.id] ?? true;
-                  const name = isAr ? prayer.nameAr : prayer.nameEn;
-                  return (
-                    <li
-                      key={prayer.id}
-                      id={`prayer-row-${prayer.id}`}
-                      aria-current={isNext ? 'true' : undefined}
-                      className={`source-text flex items-center gap-3 py-2 pe-3 ps-5 ${
-                        isNext ? 'bg-surface-muted font-bold text-primary dark:text-white' : 'text-text-primary'
+            <ul className="divide-y divide-border-custom/60" id="prayer-items-list">
+              {data.prayers.map((prayer) => {
+                const { time, suffix } = convertTo12Hour(prayer.time);
+                const isNext = prayer.id === moment.next.id;
+                const on = reminders[prayer.id] ?? true;
+                const name = isAr ? prayer.nameAr : prayer.nameEn;
+                return (
+                  <li
+                    key={prayer.id}
+                    id={`prayer-row-${prayer.id}`}
+                    aria-current={isNext ? 'true' : undefined}
+                    className={`source-text flex items-center gap-3 py-2 pe-3 ps-5 ${
+                      isNext ? 'bg-surface-muted font-bold text-primary dark:text-white' : 'text-text-primary'
+                    }`}
+                  >
+                    <span className="flex-1">
+                      {name}
+                      {isNext && (
+                        <span className="ms-2 text-xs font-medium text-accent-gold">{isAr ? 'القادمة' : 'Next'}</span>
+                      )}
+                    </span>
+                    <span className="tabular-nums">
+                      <span className="text-lg font-bold">{time.replace(/^0/, '')}</span>{' '}
+                      <span className="text-xs text-text-secondary">
+                        {suffix === 'PM' ? (isAr ? 'م' : 'PM') : isAr ? 'ص' : 'AM'}
+                      </span>
+                    </span>
+                    <button
+                      id={`btn-toggle-notif-${prayer.id}`}
+                      onClick={() => toggleReminder(prayer.id)}
+                      aria-label={isAr ? `تنبيه ${name}` : `${name} reminder`}
+                      aria-pressed={on}
+                      className={`rounded-full p-2.5 transition-colors hover:bg-primary/10 ${
+                        on ? 'text-primary' : 'text-text-secondary/60'
                       }`}
                     >
-                      <span className="flex-1">
-                        {name}
-                        {isNext && (
-                          <span className="ms-2 text-xs font-medium text-accent-gold">{isAr ? 'القادمة' : 'Next'}</span>
-                        )}
-                      </span>
-                      <span className="tabular-nums">
-                        <span className="text-lg font-bold">{time.replace(/^0/, '')}</span>{' '}
-                        <span className="text-xs text-text-secondary">
-                          {suffix === 'PM' ? (isAr ? 'م' : 'PM') : isAr ? 'ص' : 'AM'}
-                        </span>
-                      </span>
-                      <button
-                        id={`btn-toggle-notif-${prayer.id}`}
-                        onClick={() => toggleReminder(prayer.id)}
-                        aria-label={isAr ? `تنبيه ${name}` : `${name} reminder`}
-                        aria-pressed={on}
-                        className={`rounded-full p-2.5 transition-colors hover:bg-primary/10 ${
-                          on ? 'text-primary' : 'text-text-secondary/60'
-                        }`}
-                      >
-                        {on ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div className="h-24" aria-hidden="true" />
-            )}
+                      {on ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
 
             <div className="flex flex-col gap-3 border-t border-border-custom p-4">
               <label className="source-text flex flex-col gap-1 text-xs text-text-secondary">

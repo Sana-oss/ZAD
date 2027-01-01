@@ -2,12 +2,8 @@ import { useEffect } from 'react';
 import { App } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useApp } from '../context/AppContext';
-import {
-  PrayerTimesService,
-  DEFAULT_METHOD,
-  DEFAULT_LOCATION,
-  dateKeyInTimeZone,
-} from '../services/prayerTimesService';
+import { DEFAULT_LOCATION, dateKeyInTimeZone, getPrayerTimes } from '../services/prayerTimesService';
+import { REMINDER_CATEGORIES } from '../services/reminders';
 import {
   cancelNotifications,
   isNativePlatform,
@@ -16,55 +12,43 @@ import {
   syncNotifications,
 } from '../services/nativeNotificationService';
 
-const service = new PrayerTimesService();
-
 /**
  * Native (Capacitor) counterpart to useAdhanScheduler.
  * On mobile it becomes the single source of truth for scheduled notifications:
- * the adhan and the Friday and Ramadan reminders (the JS-timer scheduler is skipped there). On web it no-ops,
+ * the adhan and the reminders (the JS-timer scheduler is skipped there). On web it no-ops,
  * leaving the existing web/PWA behavior untouched.
  */
 export const useNativePrayerNotifications = (): void => {
-  const { settings, activeTab, setActiveTab, setOpenHadithId } = useApp();
+  const { settings, activeTab, setActiveTab, setOpenHadithId, setActiveCategory } = useApp();
 
-  const lat = settings.prayerLocation?.latitude ?? DEFAULT_LOCATION.latitude;
-  const lon = settings.prayerLocation?.longitude ?? DEFAULT_LOCATION.longitude;
-  const method = settings.prayerMethod ?? DEFAULT_METHOD;
+  const location = settings.prayerLocation ?? DEFAULT_LOCATION;
+  const method = settings.prayerMethod;
   const prayers = settings.prayerNotifications;
-  const { fridayReminder: friday, ramadanReminders: ramadan, ramadanShift: shift } = settings;
-  const enabled = isNativePlatform() && (prayers || friday || ramadan);
+  const { fridayReminder: friday, ramadanReminders: ramadan, ramadanShift: shift, adhkarReminders: adhkar } = settings;
+  // As one string, so that finishing other adhkar schedules nothing anew.
+  const doneToday = REMINDER_CATEGORIES.filter((c) => settings.adhkarCompletedToday[c]).join();
+  const enabled = isNativePlatform() && (prayers || friday || ramadan || REMINDER_CATEGORIES.some((c) => adhkar[c].on));
   const prefs = settings.prayerNotificationPrefs;
 
   useEffect(() => {
-    let cancelled = false;
-
     const run = async (): Promise<void> => {
       if (!enabled) {
         await cancelNotifications();
         return;
       }
       try {
-        const today = await service.getPrayerTimes(lat, lon, method);
-        if (cancelled) return;
-        // Each later day is fetched for its own date: reusing today's times
-        // would drift by a minute or so every day. A failed day is skipped so
-        // one bad response does not discard the other days.
-        const days = [today];
-        for (let i = 1; i < SCHEDULE_DAYS; i++) {
-          try {
-            days.push(
-              await service.getPrayerTimes(lat, lon, method, dateKeyInTimeZone(i, today.timezone)),
-            );
-          } catch {
-            break;
-          }
-          if (cancelled) return;
-        }
-        if (cancelled) return;
-        await syncNotifications({ days, prayers, prefs, reminders: { friday, ramadan, shift } });
-      } catch {
-        // Fetch failure: the PrayerTimesCard surfaces it; keep any prior
-        // schedule intact rather than wiping pending notifications.
+        // Each day for its own date: today's times would drift by a minute or so a day.
+        const today = getPrayerTimes(location, method);
+        const days = Array.from({ length: SCHEDULE_DAYS }, (_, i) =>
+          i === 0 ? today : getPrayerTimes(location, method, dateKeyInTimeZone(i, today.timezone)),
+        );
+        const done = {
+          day: settings.adhkarDay ?? '',
+          categories: REMINDER_CATEGORIES.filter((c) => doneToday.split(',').includes(c)),
+        };
+        await syncNotifications({ days, prayers, prefs, reminders: { friday, ramadan, shift, adhkar, done } });
+      } catch (err) {
+        console.error('Could not schedule the notifications:', err);
       }
     };
 
@@ -82,17 +66,17 @@ export const useNativePrayerNotifications = (): void => {
     }
 
     return () => {
-      cancelled = true;
       void resumeHandle?.remove();
     };
-  }, [lat, lon, method, enabled, prayers, prefs, friday, ramadan, shift]);
+  }, [location, method, enabled, prayers, prefs, friday, ramadan, shift, adhkar, doneToday, settings.adhkarDay]);
 
-  // Tapping a reminder opens its hadith.
+  // Tapping a reminder opens its hadith or adhkar.
   useEffect(() => {
     if (!isNativePlatform()) return;
-    const handle = onReminderTap((id) => {
-      setOpenHadithId(id);
-      setActiveTab('hadith');
+    const handle = onReminderTap(({ hadithId, category }) => {
+      if (category) setActiveCategory(category);
+      else if (hadithId) setOpenHadithId(hadithId);
+      setActiveTab(category ? 'adhkar' : 'hadith');
     });
     return () => {
       void handle.then((h) => h.remove());
