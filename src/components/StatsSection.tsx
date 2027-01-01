@@ -1,8 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-
-/** The four adhkar that keep the streak going. */
-const DAILY_ADHKAR = ['morning', 'evening', 'sleep', 'prayer_after'];
+import { DAILY_ADHKAR, adhkarDay, currentStreak } from '../services/adhkarDay';
 
 export const StatsSection: React.FC = () => {
   const { settings } = useApp();
@@ -11,7 +9,7 @@ export const StatsSection: React.FC = () => {
 
   const stats = [
     { value: `${completed}/${DAILY_ADHKAR.length}`, label: isAr ? 'أذكار اليوم' : "Today's adhkar" },
-    { value: String(settings.adhkarStreak.count), label: isAr ? 'أيام متتالية' : 'Day streak' },
+    { value: String(currentStreak(settings.adhkarStreak, adhkarDay())), label: isAr ? 'أيام متتالية' : 'Day streak' },
   ];
 
   return (
